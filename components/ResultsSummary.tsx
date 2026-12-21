@@ -1,9 +1,10 @@
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
-import { GameMode, GameResult } from '@/lib/types';
-import { formatCurrency, calculateOverallScore, describeSpending, getAccuracyRating } from '@/lib/utils';
-import { Trophy, TrendingUp, TrendingDown, Target } from 'lucide-react';
+import type { GameMode, GameResult } from '@/lib/types';
+import { cn, formatCurrency, describeSpending, getAccuracyRating } from '@/lib/utils';
+import { describeMiss, getMiss, sortByBiggestMiss, summarizeResults } from '@/lib/results';
+import { Target, Zap } from 'lucide-react';
 
 interface ResultsSummaryProps {
   results: GameResult[];
@@ -12,28 +13,80 @@ interface ResultsSummaryProps {
   rangeLabel: string; // e.g. "Mar 2, 2024 – Mar 1, 2025" or "All time"
 }
 
+/** One guess picked out for a closer look: the biggest miss or the closest guess. */
+function HighlightCard({
+  title,
+  icon,
+  result,
+}: {
+  title: string;
+  icon: React.ReactNode;
+  result: GameResult;
+}) {
+  const accuracy = getAccuracyRating(result.percentOff);
+  return (
+    <Card className="min-w-0">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-lg">
+          {icon}
+          {title}
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="font-semibold mb-2 break-words">{result.categoryName}</p>
+        <div className="flex justify-between text-sm">
+          <span className="text-muted-foreground">You guessed</span>
+          <span>{formatCurrency(result.guess)}</span>
+        </div>
+        <div className="flex justify-between text-sm">
+          <span className="text-muted-foreground">You spent</span>
+          <span>{formatCurrency(result.actual)}</span>
+        </div>
+        <p className={cn('text-sm font-medium mt-2', accuracy.color)}>{describeMiss(result)}</p>
+        <p className="text-xs text-muted-foreground mt-1">
+          {describeSpending(result.transactionCount, result.monthlyAverage)}
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** One of the two totals, drawn as a bar. Both bars share `scale`, the larger total. */
+function TotalBar({
+  label,
+  amount,
+  scale,
+  barClass,
+}: {
+  label: string;
+  amount: number;
+  scale: number;
+  barClass: string;
+}) {
+  // A total of $0 still gets a sliver, so the row does not look broken.
+  const width = scale > 0 ? Math.max(1, Math.round((amount / scale) * 100)) : 1;
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-sm text-muted-foreground">{label}</span>
+        <span className="text-xl font-bold">{formatCurrency(amount)}</span>
+      </div>
+      <div className="mt-1 h-3 w-full rounded-full bg-muted" aria-hidden="true">
+        <div className={cn('h-full rounded-full', barClass)} style={{ width: `${width}%` }} />
+      </div>
+    </div>
+  );
+}
+
 export function ResultsSummary({ results, mode, totalSpent, rangeLabel }: ResultsSummaryProps) {
-  // Nothing to summarise (and the reduce calls below need at least one result).
-  if (results.length === 0) {
+  const story = summarizeResults(results, mode);
+  if (!story) {
     return null;
   }
 
-  const overallScore = calculateOverallScore(results);
-  const totalGuessed = results.reduce((sum, r) => sum + r.guess, 0);
-  const totalActual = results.reduce((sum, r) => sum + r.actual, 0);
-  const totalDifference = totalActual - totalGuessed;
-  // Amounts are shown in whole dollars, so anything that rounds to $0 counts as exact.
-  const isExact = Math.round(Math.abs(totalDifference)) === 0;
-
-  // Find biggest surprise (largest percentage off)
-  const biggestSurprise = results.reduce((max, r) =>
-    r.percentOff > max.percentOff ? r : max
-  );
-
-  // Find most accurate (smallest percentage off)
-  const mostAccurate = results.reduce((min, r) =>
-    r.percentOff < min.percentOff ? r : min
-  );
+  const { totalGuessed, totalActual, biggestMiss, closest } = story;
+  const barScale = Math.max(totalGuessed, totalActual);
+  const sorted = sortByBiggestMiss(results);
 
   // Share of all spending in the period that the guessed items cover, capped at 100%.
   const showShare = totalSpent > 0;
@@ -51,66 +104,42 @@ export function ResultsSummary({ results, mode, totalSpent, rangeLabel }: Result
   const rangeNote =
     range === '' ? '' : ` (${range.toLowerCase() === 'all time' ? 'all time' : range})`;
 
-  const getScoreRating = (score: number) => {
-    if (score >= 90) return { text: 'Amazing!', emoji: '🏆', color: 'text-yellow-600' };
-    if (score >= 80) return { text: 'Excellent!', emoji: '⭐', color: 'text-green-600' };
-    if (score >= 70) return { text: 'Great!', emoji: '👍', color: 'text-green-500' };
-    if (score >= 60) return { text: 'Good!', emoji: '✅', color: 'text-blue-500' };
-    if (score >= 50) return { text: 'Not bad!', emoji: '🤔', color: 'text-yellow-500' };
-    return { text: 'Room to improve!', emoji: '📊', color: 'text-orange-500' };
-  };
-
-  const scoreRating = getScoreRating(overallScore);
+  // The two highlight cards only say something when they are different guesses.
+  const showHighlights = results.length > 1 && biggestMiss !== closest;
 
   return (
     <div className="space-y-6">
-      {/* Overall Score */}
+      {/* The takeaway */}
       <Card className="border-primary/20">
         <CardHeader className="text-center">
-          <div className="text-6xl mb-4">{scoreRating.emoji}</div>
-          <CardTitle className="text-3xl mb-2">
-            <span className={scoreRating.color}>{scoreRating.text}</span>
+          <CardTitle className="text-2xl sm:text-3xl leading-tight">
+            {story.headline}
           </CardTitle>
-          <p className="text-muted-foreground">
-            Your spending awareness score
-          </p>
+          <p className="text-muted-foreground">{story.detail}</p>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center justify-center gap-4 mb-6">
-            <Trophy className="w-8 h-8 text-yellow-600" />
-            <div className="text-center">
-              <p className="text-5xl font-bold text-primary">{overallScore.toFixed(0)}</p>
-              <p className="text-sm text-muted-foreground">out of 100</p>
-            </div>
+          {/* The two totals as bars on one scale, so the gap can be seen */}
+          <div className="pt-4 border-t space-y-3 max-w-xl mx-auto">
+            <TotalBar label="You guessed" amount={totalGuessed} scale={barScale} barClass="bg-muted-foreground/50" />
+            <TotalBar label="You spent" amount={totalActual} scale={barScale} barClass="bg-primary" />
           </div>
 
-          <div className="grid grid-cols-2 gap-4 pt-4 border-t">
-            <div className="text-center">
-              <p className="text-2xl font-bold">{formatCurrency(totalGuessed)}</p>
-              <p className="text-sm text-muted-foreground">Total Guessed</p>
-            </div>
-            <div className="text-center">
-              <p className="text-2xl font-bold">{formatCurrency(totalActual)}</p>
-              <p className="text-sm text-muted-foreground">Total Actual</p>
-            </div>
-          </div>
-
-          <div className="mt-4 text-center">
-            <p className="text-lg">
-              {isExact ? (
-                <>
-                  You were <span className="font-bold">exactly right</span> overall
-                </>
-              ) : (
-                <>
-                  You were{' '}
-                  <span className="font-bold">
-                    {formatCurrency(Math.abs(totalDifference))}
-                  </span>{' '}
-                  {totalDifference > 0 ? 'under' : 'over'} overall
-                </>
-              )}
+          {/* The score, with what it means */}
+          <div className="mt-6 pt-4 border-t flex items-center justify-center gap-4">
+            <p className="shrink-0">
+              <span className="text-4xl font-bold">{story.score}</span>
+              <span className="text-sm text-muted-foreground"> / 100</span>
             </p>
+            <div className="min-w-0">
+              <p className="font-semibold">
+                Accuracy score: {story.verdict.text}{' '}
+                <span aria-hidden="true">{story.verdict.emoji}</span>
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {story.scoreNote}
+                {story.score < 100 && ' 100 means every guess was exact.'}
+              </p>
+            </div>
           </div>
 
           {/* Share of all spending covered by this game */}
@@ -143,97 +172,65 @@ export function ResultsSummary({ results, mode, totalSpent, rangeLabel }: Result
         </CardContent>
       </Card>
 
-      {/* Insights */}
-      <div className="grid md:grid-cols-2 gap-4">
-        <Card className="min-w-0">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Target className="w-5 h-5 text-green-600" />
-              Most Accurate
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="font-semibold mb-2 break-words">{mostAccurate.categoryName}</p>
-            <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Guessed:</span>
-              <span>{formatCurrency(mostAccurate.guess)}</span>
-            </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Actual:</span>
-              <span>{formatCurrency(mostAccurate.actual)}</span>
-            </div>
-            <p className="text-xs text-green-600 mt-2">
-              Only {mostAccurate.percentOff.toFixed(1)}% off! 🎯
-            </p>
-          </CardContent>
-        </Card>
+      {/* Highlights */}
+      {showHighlights && (
+        <div className="grid md:grid-cols-2 gap-4">
+          <HighlightCard
+            title="Biggest Surprise"
+            icon={<Zap className="w-5 h-5 text-orange-600" aria-hidden="true" />}
+            result={biggestMiss}
+          />
+          <HighlightCard
+            title="Closest Guess"
+            icon={<Target className="w-5 h-5 text-green-600" aria-hidden="true" />}
+            result={closest}
+          />
+        </div>
+      )}
 
-        <Card className="min-w-0">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <TrendingUp className="w-5 h-5 text-orange-600" />
-              Biggest Surprise
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="font-semibold mb-2 break-words">{biggestSurprise.categoryName}</p>
-            <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Guessed:</span>
-              <span>{formatCurrency(biggestSurprise.guess)}</span>
-            </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Actual:</span>
-              <span>{formatCurrency(biggestSurprise.actual)}</span>
-            </div>
-            <p className="text-xs text-orange-600 mt-2">
-              {biggestSurprise.percentOff.toFixed(1)}% off 😮
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Detailed Results */}
+      {/* Every guess */}
       <Card>
         <CardHeader>
-          <CardTitle>Detailed Breakdown</CardTitle>
+          <CardTitle>Every Guess</CardTitle>
+          {results.length > 1 && (
+            <p className="text-sm text-muted-foreground">Biggest miss first</p>
+          )}
         </CardHeader>
         <CardContent>
-          <div className="space-y-3">
-            {results.map((result, index) => {
+          <ul className="space-y-3">
+            {sorted.map((result) => {
               const accuracy = getAccuracyRating(result.percentOff);
               const spendingDetail = describeSpending(result.transactionCount, result.monthlyAverage);
+              const miss = getMiss(result);
               return (
-                <div
-                  key={`${index}-${result.categoryName}`}
-                  className="flex items-center justify-between gap-3 p-3 bg-muted/50 rounded-lg"
+                <li
+                  key={result.categoryName}
+                  className="flex flex-col gap-1 p-3 bg-muted/50 rounded-lg sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold break-words">{result.categoryName}</p>
-                    <div className="flex flex-wrap gap-x-4 text-sm text-muted-foreground">
-                      <span>Guessed: {formatCurrency(result.guess)}</span>
-                      <span aria-hidden="true">•</span>
-                      <span>Actual: {formatCurrency(result.actual)}</span>
-                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      Guessed {formatCurrency(result.guess)} · Spent {formatCurrency(result.actual)}
+                    </p>
                     <p className="text-xs text-muted-foreground">{spendingDetail}</p>
                   </div>
-                  <div className="shrink-0 text-right">
-                    <div className="flex items-center gap-2">
-                      {result.difference > 0 ? (
-                        <TrendingUp className="w-4 h-4 text-orange-500" />
-                      ) : result.difference < 0 ? (
-                        <TrendingDown className="w-4 h-4 text-green-500" />
-                      ) : (
-                        <Target className="w-4 h-4 text-green-600" />
-                      )}
-                      <span className={`text-sm font-medium whitespace-nowrap ${accuracy.color}`}>
-                        {result.percentOff.toFixed(0)}% off
-                      </span>
-                    </div>
+                  <div className="shrink-0 sm:text-right">
+                    {/* The row already says "Guessed", so the miss is given without it */}
+                    <p className={cn('text-sm font-medium', accuracy.color)}>
+                      {miss === 'exact'
+                        ? 'Exactly right'
+                        : `${formatCurrency(Math.abs(result.difference))} too ${miss}`}
+                    </p>
+                    {miss !== 'exact' && (
+                      <p className="text-xs text-muted-foreground">
+                        Off by {result.percentOff.toFixed(0)}%
+                      </p>
+                    )}
                   </div>
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
         </CardContent>
       </Card>
     </div>

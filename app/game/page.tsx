@@ -1,14 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ModeSelector } from '@/components/ModeSelector';
 import { DateRangeSelector } from '@/components/DateRangeSelector';
 import { GuessCard } from '@/components/GuessCard';
 import { RevealCard } from '@/components/RevealCard';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Trophy, Play } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import type { GameMode, GameResult, ImportSummary, SpendingCategory, Transaction } from '@/lib/types';
 import { aggregateTransactions } from '@/lib/aggregator';
 import {
@@ -41,7 +40,7 @@ const MIN_MONTHS_FOR_AVERAGE = 1.5;
 const DEFAULT_MODE: GameMode = 'retailer';
 const DEFAULT_SELECTION: DateSelection = { kind: 'preset', preset: 'last-12-months' };
 
-type GameStage = 'setup' | 'guessing' | 'revealing' | 'round-complete';
+type GameStage = 'setup' | 'guessing' | 'revealing';
 
 // Everything that changes while a game is being played. It is one object so a
 // step can be applied only when the game is in the stage that step belongs to.
@@ -275,16 +274,21 @@ function Game({ data, settings, continueState }: GameProps) {
   const effectiveMode = toEffectiveMode(mode, hasCategories);
   const completedNames = play.completedNames;
 
-  // Not guessed yet, biggest first. On the setup screen this is everything; on
-  // the round-complete screen it is what is left after the rounds so far.
+  // Not guessed in an earlier round, biggest first. On the setup screen this is everything.
   const eligible = useMemo(
     () => getEligible(filtered, effectiveMode, completedNames),
     [filtered, effectiveMode, completedNames]
   );
 
   const rangeLabel = range ? formatDayRange(range) : 'All time';
+  // What a question covers, in real dates. "All time" becomes the dates the file spans.
+  const periodLabel = range
+    ? rangeLabel
+    : extent
+      ? formatDayRange({ start: extent.first, end: extent.last })
+      : rangeLabel;
+  const wholeMonths = months >= MIN_MONTHS_FOR_AVERAGE ? Math.round(months) : null;
   const nextRoundSize = Math.min(ROUND_SIZE, eligible.length);
-  const hasMore = eligible.length > 0;
   const noun = effectiveMode === 'retailer' ? 'retailer' : 'category';
   const nouns = effectiveMode === 'retailer' ? 'retailers' : 'categories';
   const importLine = useMemo(() => formatImportSummary(summary, source), [summary, source]);
@@ -334,37 +338,19 @@ function Game({ data, settings, continueState }: GameProps) {
     });
   };
 
-  const handleNext = useCallback(() => {
-    setPlay((prev) => {
-      if (prev.stage !== 'revealing') return prev;
-      if (prev.currentIndex < prev.round.length - 1) {
-        return { ...prev, stage: 'guessing', currentIndex: prev.currentIndex + 1 };
-      }
-      return {
-        ...prev,
-        stage: 'round-complete',
-        completedNames: [...prev.completedNames, ...prev.round.map((item) => item.name)],
-      };
-    });
-  }, []);
-
-  const handleKeepGoing = () => {
-    if (eligible.length === 0) return;
-    const round = buildRound(eligible, completedNames.length);
-    setPlay((prev) =>
-      prev.stage === 'round-complete'
-        ? { ...prev, stage: 'guessing', round, currentIndex: 0 }
-        : prev
-    );
-  };
-
-  const handleSeeResults = () => {
-    if (play.stage !== 'round-complete') return;
+  // Saves every guess so far and opens the results page. The results page
+  // offers the next round, so nothing is lost by going there early.
+  const leavingRef = useRef(false);
+  const showResults = (results: GameResult[]) => {
+    if (leavingRef.current || results.length === 0) return;
+    leavingRef.current = true; // a key press and a click together must not save and navigate twice
+    const guessedNames = results.map((result) => result.categoryName);
+    const remaining = getEligible(filtered, effectiveMode, guessedNames).length;
     saveResults({
       mode: effectiveMode,
-      results: play.results,
-      completedNames,
-      hasMore,
+      results,
+      completedNames: guessedNames,
+      nextRoundSize: Math.min(ROUND_SIZE, remaining),
       totalSpent,
       rangeLabel,
       dateSelection,
@@ -372,31 +358,65 @@ function Game({ data, settings, continueState }: GameProps) {
     router.push('/results');
   };
 
-  const handleBack = () => {
-    router.push('/');
+  const handleNext = () => {
+    if (play.stage !== 'revealing') return;
+    if (play.currentIndex >= play.round.length - 1) {
+      showResults(play.results);
+      return;
+    }
+    setPlay((prev) =>
+      prev.stage === 'revealing'
+        ? { ...prev, stage: 'guessing', currentIndex: prev.currentIndex + 1 }
+        : prev
+    );
   };
+
+  // The header button. On the setup screen it goes back to the upload page.
+  // During a round it ends the round: with guesses made it shows their
+  // results, with none it returns to the setup screen.
+  const inRound = play.stage !== 'setup';
+  const handleBack = () => {
+    if (!inRound) {
+      router.push('/');
+    } else if (play.results.length > 0) {
+      showResults(play.results);
+    } else {
+      setPlay(SETUP_STATE);
+    }
+  };
+
+  // Each screen starts at the top. Without this, scrolling down to Start Game
+  // leaves the first question cut off.
+  const { stage, currentIndex } = play;
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [stage, currentIndex]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900">
       <div className="container mx-auto px-4 py-8">
         {/* Header */}
-        <div className="flex items-center justify-between mb-8 max-w-4xl mx-auto">
-          <Button variant="ghost" onClick={handleBack}>
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back
-          </Button>
-          <h1 className="text-2xl font-bold">Guess Your Spending</h1>
-          <div className="w-20" /> {/* Spacer for alignment */}
+        <div className="flex items-center gap-2 mb-6 max-w-4xl mx-auto">
+          <div className="sm:flex-1">
+            <Button variant="ghost" onClick={handleBack}>
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+              {inRound && play.results.length > 0 ? 'End round' : 'Back'}
+            </Button>
+          </div>
+          <h1 className="flex-1 sm:flex-none text-center text-lg sm:text-2xl font-bold whitespace-nowrap">
+            Guess Your Spending
+          </h1>
+          <div className="hidden sm:block sm:flex-1" /> {/* Keeps the title centred */}
         </div>
 
         {/* Main Content */}
         <div className="max-w-4xl mx-auto">
           {play.stage === 'setup' && (
-            <div className="space-y-8">
+            <div className="space-y-6">
               <div className="text-center">
-                <h2 className="text-3xl font-bold mb-4">Choose Your Challenge</h2>
+                <h2 className="text-2xl sm:text-3xl font-bold mb-2">Choose Your Challenge</h2>
                 <p className="text-muted-foreground">
-                  How do you want to test your spending awareness?
+                  Pick what to guess and which period to look at.
                 </p>
               </div>
 
@@ -412,10 +432,9 @@ function Game({ data, settings, continueState }: GameProps) {
                 years={years}
                 rangeLabel={rangeLabel}
                 transactionCount={purchaseCount}
-                totalSpent={totalSpent}
               />
 
-              <div className="text-center pt-4">
+              <div className="text-center">
                 <Button
                   onClick={handleStart}
                   size="lg"
@@ -424,14 +443,14 @@ function Game({ data, settings, continueState }: GameProps) {
                 >
                   Start Game
                 </Button>
-                <p className="text-sm text-muted-foreground mt-4">
+                <p className="text-sm text-muted-foreground mt-3">
                   {nextRoundSize === 0
                     ? 'Nothing over $50 in this period. Try a wider date range.'
                     : nextRoundSize === 1
                       ? `You'll guess your top ${noun}`
                       : `You'll guess your top ${nextRoundSize} ${nouns}`}
                 </p>
-                <p className="text-xs text-muted-foreground mt-3">
+                <p className="text-xs text-muted-foreground mt-2">
                   {importLine}
                 </p>
               </div>
@@ -443,6 +462,9 @@ function Game({ data, settings, continueState }: GameProps) {
             <div className="min-w-0 wrap-anywhere">
               <GuessCard
                 categoryName={currentItem.name}
+                mode={effectiveMode}
+                periodLabel={periodLabel}
+                months={wholeMonths}
                 currentIndex={play.currentIndex}
                 totalCategories={play.round.length}
                 onGuess={handleGuess}
@@ -454,6 +476,8 @@ function Game({ data, settings, continueState }: GameProps) {
             <div className="min-w-0 wrap-anywhere">
               <RevealCard
                 categoryName={lastResult.categoryName}
+                mode={effectiveMode}
+                periodLabel={periodLabel}
                 guess={lastResult.guess}
                 actual={lastResult.actual}
                 transactionCount={lastResult.transactionCount}
@@ -462,59 +486,6 @@ function Game({ data, settings, continueState }: GameProps) {
                 isLast={play.currentIndex === play.round.length - 1}
               />
             </div>
-          )}
-
-          {play.stage === 'round-complete' && (
-            <Card className="border-none shadow-lg">
-              <CardHeader className="text-center pb-2">
-                <CardTitle className="text-2xl">Round Complete!</CardTitle>
-                <p className="text-lg text-muted-foreground mt-2">
-                  {play.results.length >= 30 ? "You're unstoppable! 🔥" :
-                   play.results.length >= 20 ? "On a roll! 🎲" :
-                   play.results.length >= 10 ? "Nice work! 🎯" :
-                   "Great start! 🚀"}
-                </p>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="text-center">
-                  <p className="text-5xl font-bold text-primary mb-2">
-                    {play.results.length}
-                  </p>
-                  <p className="text-muted-foreground">
-                    {play.results.length === 1 ? noun : nouns} guessed
-                  </p>
-                </div>
-
-                <div className="flex flex-col gap-4 max-w-md mx-auto">
-                  <Button
-                    onClick={handleSeeResults}
-                    size="lg"
-                    className="w-full py-6 text-lg"
-                  >
-                    <Trophy className="w-5 h-5 mr-2" />
-                    See My Results
-                  </Button>
-
-                  {hasMore && (
-                    <Button
-                      onClick={handleKeepGoing}
-                      variant="outline"
-                      size="lg"
-                      className="w-full py-6 text-lg"
-                    >
-                      <Play className="w-5 h-5 mr-2" />
-                      Keep Going (+{nextRoundSize} more)
-                    </Button>
-                  )}
-                </div>
-
-                {!hasMore && (
-                  <p className="text-center text-sm text-muted-foreground">
-                    You&apos;ve guessed all available {nouns}!
-                  </p>
-                )}
-              </CardContent>
-            </Card>
           )}
         </div>
       </div>

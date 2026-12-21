@@ -1,94 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { HelpCircle, ChevronDown, ChevronUp, X, Download } from 'lucide-react';
-import { Card, CardContent } from './ui/card';
+import { HelpCircle, ChevronDown, ChevronUp, Download } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /**
- * Tooltip version - Small help icon with popup
- */
-export function ExportGuideTooltip() {
-  const [showTooltip, setShowTooltip] = useState(false);
-
-  return (
-    <div className="relative inline-block">
-      <button
-        type="button"
-        onClick={() => setShowTooltip(!showTooltip)}
-        className="p-1 rounded-full hover:bg-muted transition-colors"
-        title="How to get your transaction data"
-        aria-label="How to get your transaction data"
-        aria-expanded={showTooltip}
-      >
-        <HelpCircle className="w-5 h-5 text-muted-foreground hover:text-primary" aria-hidden="true" />
-      </button>
-      
-      {showTooltip && (
-        <>
-          {/* Backdrop */}
-          <div 
-            className="fixed inset-0 z-40" 
-            onClick={() => setShowTooltip(false)}
-          />
-          
-          {/* Tooltip */}
-          <div className="absolute z-50 top-full right-0 mt-2 w-80">
-            <Card className="shadow-lg border-primary/20">
-              <CardContent className="p-4">
-                <div className="flex justify-between items-start mb-3">
-                  <p className="font-semibold text-sm">Getting Your Data</p>
-                  <button
-                    type="button"
-                    onClick={() => setShowTooltip(false)}
-                    className="text-muted-foreground hover:text-foreground"
-                    aria-label="Close"
-                  >
-                    <X className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                </div>
-                
-                <div className="space-y-3">
-                  <div>
-                    <p className="text-xs font-medium mb-2">For YNAB users:</p>
-                    <ol className="text-xs space-y-1 text-foreground/80">
-                      <li>1. Export Budget Data from YNAB</li>
-                      <li>2. Upload the Register.csv file</li>
-                    </ol>
-                  </div>
-                  
-                  <div className="border-t pt-3">
-                    <p className="text-xs font-medium mb-2">Other apps and banks:</p>
-                    <p className="text-xs text-foreground/80 mb-2">
-                      Monarch, Copilot, Empower, Rocket Money and most banks offer a CSV
-                      export on the transactions page. Any CSV with Date, Description
-                      and Amount columns works.
-                    </p>
-                    <a 
-                      href="/example-transactions.csv" 
-                      download
-                      className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                    >
-                      <Download className="w-3 h-3" />
-                      Download example template
-                    </a>
-                  </div>
-                </div>
-                
-                <p className="text-xs text-muted-foreground mt-3">
-                  💡 Your transactions never leave your browser
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-/**
- * Accordion version - Expandable section with detailed steps
+ * Expandable help on getting a transactions CSV: any app or bank first, then YNAB step by step.
  */
 export function ExportGuideAccordion() {
   const [isOpen, setIsOpen] = useState(false);
@@ -150,25 +67,7 @@ export function ExportGuideAccordion() {
       >
         <div className="bg-muted/50 rounded-xl p-6 space-y-5">
           <div>
-            <h3 className="font-semibold text-center mb-4">For YNAB Users</h3>
-            
-            <ol className="space-y-3">
-              {ynabSteps.map((step) => (
-                <li key={step.number} className="flex gap-3">
-                  <span className="flex-shrink-0 w-6 h-6 rounded-full bg-primary text-primary-foreground text-sm font-medium flex items-center justify-center">
-                    {step.number}
-                  </span>
-                  <div>
-                    <p className="font-medium text-sm">{step.title}</p>
-                    <p className="text-xs text-muted-foreground">{step.description}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
-          
-          <div className="pt-4 border-t">
-            <h3 className="font-semibold text-center mb-3">Using Another App or Your Bank?</h3>
+            <h3 className="font-semibold text-center mb-3">From Your Bank or Budgeting App</h3>
             <p className="text-xs text-muted-foreground mb-3">
               Monarch, Copilot, Empower, Rocket Money and most banks offer a CSV export
               on the transactions page. Any CSV file with these columns works:
@@ -191,6 +90,24 @@ export function ExportGuideAccordion() {
               <Download className="w-4 h-4" />
               Download example template
             </a>
+          </div>
+          
+          <div className="pt-4 border-t">
+            <h3 className="font-semibold text-center mb-4">From YNAB, Step by Step</h3>
+            
+            <ol className="space-y-3 text-left">
+              {ynabSteps.map((step) => (
+                <li key={step.number} className="flex gap-3">
+                  <span className="flex-shrink-0 w-6 h-6 rounded-full bg-primary text-primary-foreground text-sm font-medium flex items-center justify-center">
+                    {step.number}
+                  </span>
+                  <div>
+                    <p className="font-medium text-sm">{step.title}</p>
+                    <p className="text-xs text-muted-foreground">{step.description}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
           </div>
           
           <div className="pt-2 border-t">

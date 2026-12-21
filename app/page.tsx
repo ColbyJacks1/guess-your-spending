@@ -1,14 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { FileUpload } from '@/components/FileUpload';
-import { ExportGuideTooltip, ExportGuideAccordion } from '@/components/ExportGuide';
+import { ExportGuideAccordion } from '@/components/ExportGuide';
 import { Button } from '@/components/ui/button';
 import { parseTransactionCSV, parseTransactionCSVText, type ParseResult } from '@/lib/csv-parser';
 import { generateSampleCSV } from '@/lib/sample-data';
-import { clearAll, saveData, type StoredData } from '@/lib/storage';
-import { Loader2 } from 'lucide-react';
+import { clearAll, loadData, saveData, type StoredData } from '@/lib/storage';
+import { useHydrated } from '@/lib/hooks';
+import { ArrowRight, Loader2 } from 'lucide-react';
 
 const PARSE_FAILED_MESSAGE = 'Failed to parse CSV file';
 const TOO_LARGE_MESSAGE =
@@ -37,6 +38,11 @@ export default function Home() {
   const router = useRouter();
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // A file loaded earlier in this tab (the game's Back button leads here).
+  // Session storage can only be read in the browser, after hydration.
+  const hydrated = useHydrated();
+  const loaded = useMemo(() => (hydrated ? loadData() : null), [hydrated]);
 
   // On success `isProcessing` stays true so nothing can be clicked while the
   // game page loads. On failure the page goes back to its ready state.
@@ -76,11 +82,27 @@ export default function Home() {
             </p>
           </div>
 
-          {/* Upload Area */}
-          <div className="mb-4 relative">
-            <div className="absolute top-2 right-2 z-10">
-              <ExportGuideTooltip />
+          {/* Carry on with the file that is already loaded */}
+          {loaded && !isProcessing && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 p-4 bg-white dark:bg-gray-800 rounded-lg border">
+              <p className="text-sm">
+                <span className="font-semibold">
+                  {loaded.source === 'sample' ? 'Sample data is loaded' : 'Your file is still loaded'}
+                </span>
+                <span className="text-muted-foreground">
+                  {' '}· {loaded.summary.kept.toLocaleString('en-US')}{' '}
+                  {loaded.summary.kept === 1 ? 'purchase' : 'purchases'}
+                </span>
+              </p>
+              <Button type="button" size="sm" onClick={() => router.push('/game')}>
+                Continue
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </Button>
             </div>
+          )}
+
+          {/* Upload Area */}
+          <div className="mb-4">
             <FileUpload onFileSelect={handleFileSelect} disabled={isProcessing} />
           </div>
 
@@ -148,9 +170,10 @@ export default function Home() {
                     2
                   </div>
                   <div>
-                    <h3 className="font-semibold mb-1">Choose Your Mode</h3>
+                    <h3 className="font-semibold mb-1">Choose What to Guess</h3>
                     <p className="text-sm text-muted-foreground">
-                      Guess by retailer (Amazon, Target, etc.) or by category (Groceries, Gas, etc.)
+                      Guess by retailer (Amazon, Target, etc.) or by category (Groceries, Gas, etc.),
+                      for the last year or any period you pick
                     </p>
                   </div>
                 </div>
@@ -162,7 +185,7 @@ export default function Home() {
                   <div>
                     <h3 className="font-semibold mb-1">Make Your Guesses</h3>
                     <p className="text-sm text-muted-foreground">
-                      Guess how much you spent in each category, then see the actual amount
+                      Guess what you spent at each of your top ten, then see the real number
                     </p>
                   </div>
                 </div>
@@ -174,7 +197,7 @@ export default function Home() {
                   <div>
                     <h3 className="font-semibold mb-1">See Your Results</h3>
                     <p className="text-sm text-muted-foreground">
-                      Find out how well you know your spending habits!
+                      See how far off you were overall, your biggest surprise and every guess side by side
                     </p>
                   </div>
                 </div>

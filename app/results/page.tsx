@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ResultsSummary } from '@/components/ResultsSummary';
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,8 @@ import {
   saveSettings,
   type StoredResults,
 } from '@/lib/storage';
-import { RotateCcw, Home, Play } from 'lucide-react';
+import { Check, Copy, Home, Play, RotateCcw } from 'lucide-react';
+import { summarizeResults } from '@/lib/results';
 
 export default function ResultsPage() {
   const router = useRouter();
@@ -39,8 +40,28 @@ export default function ResultsPage() {
 
 function ResultsView({ stored }: { stored: StoredResults }) {
   const router = useRouter();
-  const { mode, results, completedNames, hasMore, totalSpent, rangeLabel, dateSelection } = stored;
+  const { mode, results, completedNames, nextRoundSize, totalSpent, rangeLabel, dateSelection } = stored;
   const otherMode = mode === 'retailer' ? 'category' : 'retailer';
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const score = summarizeResults(results, mode)?.score ?? 0;
+  const countLabel =
+    mode === 'retailer'
+      ? results.length === 1 ? '1 retailer' : `${results.length} retailers`
+      : results.length === 1 ? '1 category' : `${results.length} categories`;
+
+  // Copies the score and a link, and nothing else: no amounts and no names.
+  // It goes to the clipboard only; where it is pasted is up to the player.
+  const handleCopyScore = async () => {
+    const text =
+      `I scored ${score}/100 on Guess Your Spending, a game where you guess what you really spent. ` +
+      `Think you know where your money goes? ${window.location.origin}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyState('copied');
+    } catch {
+      setCopyState('failed');
+    }
+  };
 
   const handlePlayAgain = () => {
     // Forget the uploaded data and everything else, then start over.
@@ -80,7 +101,7 @@ function ResultsView({ stored }: { stored: StoredResults }) {
           <div className="text-center mb-8">
             <h1 className="text-4xl font-bold mb-2">Your Results</h1>
             <p className="text-muted-foreground">
-              Here&apos;s how well you know your {mode === 'retailer' ? 'retailer' : 'category'} spending
+              {countLabel} · {rangeLabel}
             </p>
           </div>
 
@@ -94,10 +115,10 @@ function ResultsView({ stored }: { stored: StoredResults }) {
 
           {/* Actions */}
           <div className="mt-8 flex flex-col sm:flex-row gap-4 justify-center flex-wrap">
-            {hasMore && (
+            {nextRoundSize > 0 && (
               <Button onClick={handleTestMore} size="lg" className="bg-primary">
                 <Play className="w-4 h-4 mr-2" />
-                Test 10 More
+                Guess {nextRoundSize} More
               </Button>
             )}
             {canTryOtherMode && (
@@ -112,10 +133,25 @@ function ResultsView({ stored }: { stored: StoredResults }) {
             </Button>
           </div>
 
-          {/* Share Suggestion */}
-          <div className="mt-8 text-center">
+          {/* Share */}
+          <div className="mt-8 flex flex-col items-center gap-2 text-center">
             <p className="text-sm text-muted-foreground">
-              💡 Challenge your friends to see if they know their spending better than you!
+              Think a friend knows their spending better than you?
+            </p>
+            <Button onClick={handleCopyScore} variant="ghost" size="sm">
+              {copyState === 'copied' ? (
+                <Check className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Copy className="w-4 h-4" aria-hidden="true" />
+              )}
+              {copyState === 'copied' ? 'Copied' : 'Copy my score to share'}
+            </Button>
+            <p className="text-xs text-muted-foreground min-h-4" aria-live="polite">
+              {copyState === 'copied'
+                ? 'Your score and a link are on your clipboard. No amounts or store names.'
+                : copyState === 'failed'
+                  ? `Your browser blocked copying. Your score is ${score} out of 100.`
+                  : ''}
             </p>
           </div>
         </div>

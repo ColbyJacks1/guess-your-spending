@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateOverallScore, calculatePercentageDifference, describeSpending } from '@/lib/utils';
+import { calculateOverallScore, calculatePercentageDifference, describeSpending, parseGuess } from '@/lib/utils';
 
 describe('calculatePercentageDifference', () => {
   it('is the absolute gap as a percentage of the actual amount', () => {
@@ -39,5 +39,50 @@ describe('describeSpending', () => {
 
   it('leaves the monthly part out when there is no monthly average', () => {
     expect(describeSpending(3, null)).toBe('3 transactions');
+  });
+});
+
+describe('parseGuess', () => {
+  it.each([
+    ['3500', 3500],
+    ['$3,500', 3500],
+    ['1,200.50', 1200.5],
+    [' 2 000 ', 2000],
+    ['$ 1,234,567', 1234567],
+    ['0', 0],
+    ['.5', 0.5],
+    ['5.', 5],
+    ['12.345', 12.35],
+  ])('reads "%s" as %d dollars', (text, amount) => {
+    expect(parseGuess(text)).toBe(amount);
+  });
+
+  it.each([
+    ['2k', 2000],
+    ['2K', 2000],
+    ['1.5k', 1500],
+    ['$12k', 12000],
+    ['1.2m', 1200000],
+  ])('reads "%s" as %d dollars (k is thousand, m is million)', (text, amount) => {
+    expect(parseGuess(text)).toBe(amount);
+  });
+
+  it.each([
+    [''],
+    ['   '],
+    ['$'],
+    ['.'],
+    ['k'],
+    ['abc'],
+    ['-50'],
+    ['1,5'],        // a comma that is not a thousands separator
+    ['1,2345'],
+    ['12,34,567'],
+    ['2kk'],
+    ['2 thousand'],
+    ['1.2.3'],
+    ['3500$'],
+  ])('rejects "%s" instead of guessing what was meant', (text) => {
+    expect(parseGuess(text)).toBeNull();
   });
 });

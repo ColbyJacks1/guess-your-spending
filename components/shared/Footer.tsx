@@ -5,7 +5,7 @@ import Link from 'next/link';
 
 export function Footer() {
   return (
-    <footer className="border-t bg-muted/30 mt-16">
+    <footer className="border-t bg-muted/30">
       <div className="container mx-auto px-4 py-8 max-w-4xl">
         <div className="flex flex-col md:flex-row items-center justify-between gap-4">
           {/* Branding */}

@@ -12,6 +12,7 @@ import type { GameMode, GameResult, ImportSummary, SpendingCategory, Transaction
 import { aggregateTransactions } from '@/lib/aggregator';
 import {
   type DateSelection,
+  coveredRange,
   filterByDayRange,
   formatDayRange,
   getAnchorDay,
@@ -281,12 +282,11 @@ function Game({ data, settings, continueState }: GameProps) {
   );
 
   const rangeLabel = range ? formatDayRange(range) : 'All time';
-  // What a question covers, in real dates. "All time" becomes the dates the file spans.
-  const periodLabel = range
-    ? rangeLabel
-    : extent
-      ? formatDayRange({ start: extent.first, end: extent.last })
-      : rangeLabel;
+  // The dates a question really covers: the chosen range, cut down to the days
+  // the file has. "Last 12 months" on a three-month file is those three months,
+  // and "All time" is the dates the file spans.
+  const covered = extent ? coveredRange(range, extent) : null;
+  const periodLabel = covered ? formatDayRange(covered) : rangeLabel;
   const wholeMonths = months >= MIN_MONTHS_FOR_AVERAGE ? Math.round(months) : null;
   const nextRoundSize = Math.min(ROUND_SIZE, eligible.length);
   const noun = effectiveMode === 'retailer' ? 'retailer' : 'category';
@@ -352,7 +352,7 @@ function Game({ data, settings, continueState }: GameProps) {
       completedNames: guessedNames,
       nextRoundSize: Math.min(ROUND_SIZE, remaining),
       totalSpent,
-      rangeLabel,
+      rangeLabel: periodLabel, // the results page talks about what was spent, so it gets the real dates
       dateSelection,
     });
     router.push('/results');

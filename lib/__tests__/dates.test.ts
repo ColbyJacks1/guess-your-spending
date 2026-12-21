@@ -8,6 +8,7 @@ import {
   getAnchorDay,
   getDataExtent,
   getYearsWithData,
+  coveredRange,
   monthsSpanned,
   parseDateToISO,
   parseISODay,
@@ -489,6 +490,52 @@ describe('getYearsWithData', () => {
   it('skips years with no data and is empty with no transactions', () => {
     expect(getYearsWithData(rows('2021-07-04', '2025-07-04'))).toEqual([2025, 2021]);
     expect(getYearsWithData([])).toEqual([]);
+  });
+});
+
+describe('coveredRange', () => {
+  const extent = { first: '2025-01-05', last: '2025-03-01' };
+
+  it('cuts a wider range down to the days the data has', () => {
+    // "Last 12 months" on a file that only holds two months.
+    expect(coveredRange({ start: '2024-03-02', end: '2025-03-01' }, extent)).toEqual({
+      start: '2025-01-05',
+      end: '2025-03-01',
+    });
+  });
+
+  it('is the whole extent for a null range (all time)', () => {
+    expect(coveredRange(null, extent)).toEqual({ start: '2025-01-05', end: '2025-03-01' });
+  });
+
+  it('leaves a range inside the extent alone', () => {
+    expect(coveredRange({ start: '2025-02-01', end: '2025-02-28' }, extent)).toEqual({
+      start: '2025-02-01',
+      end: '2025-02-28',
+    });
+  });
+
+  it('clips a range that overlaps one end of the extent', () => {
+    expect(coveredRange({ start: '2024-06-01', end: '2025-01-10' }, extent)).toEqual({
+      start: '2025-01-05',
+      end: '2025-01-10',
+    });
+    expect(coveredRange({ start: '2025-02-20', end: '2025-06-30' }, extent)).toEqual({
+      start: '2025-02-20',
+      end: '2025-03-01',
+    });
+  });
+
+  it('keeps a single shared day', () => {
+    expect(coveredRange({ start: '2025-03-01', end: '2025-03-31' }, extent)).toEqual({
+      start: '2025-03-01',
+      end: '2025-03-01',
+    });
+  });
+
+  it('is null when the range and the data do not overlap', () => {
+    expect(coveredRange({ start: '2024-01-01', end: '2024-12-31' }, extent)).toBeNull();
+    expect(coveredRange({ start: '2025-04-01', end: '2025-04-30' }, extent)).toBeNull();
   });
 });
 

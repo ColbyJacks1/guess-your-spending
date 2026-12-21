@@ -14,11 +14,14 @@ export function ExportGuideTooltip() {
   return (
     <div className="relative inline-block">
       <button
+        type="button"
         onClick={() => setShowTooltip(!showTooltip)}
         className="p-1 rounded-full hover:bg-muted transition-colors"
         title="How to get your transaction data"
+        aria-label="How to get your transaction data"
+        aria-expanded={showTooltip}
       >
-        <HelpCircle className="w-5 h-5 text-muted-foreground hover:text-primary" />
+        <HelpCircle className="w-5 h-5 text-muted-foreground hover:text-primary" aria-hidden="true" />
       </button>
       
       {showTooltip && (
@@ -35,11 +38,13 @@ export function ExportGuideTooltip() {
               <CardContent className="p-4">
                 <div className="flex justify-between items-start mb-3">
                   <p className="font-semibold text-sm">Getting Your Data</p>
-                  <button 
-                    onClick={() => setShowTooltip(false)} 
+                  <button
+                    type="button"
+                    onClick={() => setShowTooltip(false)}
                     className="text-muted-foreground hover:text-foreground"
+                    aria-label="Close"
                   >
-                    <X className="w-4 h-4" />
+                    <X className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
                 
@@ -53,9 +58,11 @@ export function ExportGuideTooltip() {
                   </div>
                   
                   <div className="border-t pt-3">
-                    <p className="text-xs font-medium mb-2">Other formats:</p>
+                    <p className="text-xs font-medium mb-2">Other apps and banks:</p>
                     <p className="text-xs text-foreground/80 mb-2">
-                      Any CSV with Date, Description, and Amount columns
+                      Monarch, Copilot, Empower, Rocket Money and most banks offer a CSV
+                      export on the transactions page. Any CSV with Date, Description
+                      and Amount columns works.
                     </p>
                     <a 
                       href="/example-transactions.csv" 
@@ -69,7 +76,7 @@ export function ExportGuideTooltip() {
                 </div>
                 
                 <p className="text-xs text-muted-foreground mt-3">
-                  💡 Your data stays in your browser - nothing is uploaded to a server
+                  💡 Your transactions never leave your browser
                 </p>
               </CardContent>
             </Card>
@@ -117,22 +124,30 @@ export function ExportGuideAccordion() {
   return (
     <div className="w-full max-w-md mx-auto">
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
         className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors mx-auto"
+        aria-expanded={isOpen}
+        aria-controls="export-guide-panel"
       >
-        <HelpCircle className="w-4 h-4" />
+        <HelpCircle className="w-4 h-4" aria-hidden="true" />
         <span>How do I get my transaction data?</span>
         {isOpen ? (
-          <ChevronUp className="w-4 h-4" />
+          <ChevronUp className="w-4 h-4" aria-hidden="true" />
         ) : (
-          <ChevronDown className="w-4 h-4" />
+          <ChevronDown className="w-4 h-4" aria-hidden="true" />
         )}
       </button>
       
-      <div className={cn(
-        'overflow-hidden transition-all duration-300',
-        isOpen ? 'max-h-[800px] opacity-100 mt-4' : 'max-h-0 opacity-0'
-      )}>
+      {/* inert while closed so the hidden download link cannot take keyboard focus */}
+      <div
+        id="export-guide-panel"
+        inert={!isOpen}
+        className={cn(
+          'overflow-hidden transition-all duration-300',
+          isOpen ? 'max-h-[1000px] opacity-100 mt-4' : 'max-h-0 opacity-0'
+        )}
+      >
         <div className="bg-muted/50 rounded-xl p-6 space-y-5">
           <div>
             <h3 className="font-semibold text-center mb-4">For YNAB Users</h3>
@@ -153,16 +168,21 @@ export function ExportGuideAccordion() {
           </div>
           
           <div className="pt-4 border-t">
-            <h3 className="font-semibold text-center mb-3">Using a Different Format?</h3>
+            <h3 className="font-semibold text-center mb-3">Using Another App or Your Bank?</h3>
             <p className="text-xs text-muted-foreground mb-3">
-              You can use any CSV file with these columns:
+              Monarch, Copilot, Empower, Rocket Money and most banks offer a CSV export
+              on the transactions page. Any CSV file with these columns works:
             </p>
             <ul className="text-xs space-y-1 mb-3">
               <li>• <strong>Date</strong> - Transaction date</li>
               <li>• <strong>Description</strong> - Merchant/payee name</li>
-              <li>• <strong>Amount</strong> - Transaction amount</li>
+              <li>• <strong>Amount</strong> - Transaction amount, or separate Outflow/Inflow or Debit/Credit columns</li>
               <li>• <strong>Category</strong> - Optional, needed for category mode</li>
             </ul>
+            <p className="text-xs text-muted-foreground mb-3">
+              Income, transfers and card payments are skipped. Refunds are subtracted
+              from the merchant they came from.
+            </p>
             <a 
               href="/example-transactions.csv" 
               download
@@ -175,7 +195,7 @@ export function ExportGuideAccordion() {
           
           <div className="pt-2 border-t">
             <p className="text-xs text-center text-muted-foreground">
-              <strong>Note:</strong> Your data stays in your browser and is never sent to a server.
+              <strong>Note:</strong> Your transactions never leave your browser. The site records anonymous page-view counts only.
             </p>
           </div>
         </div>

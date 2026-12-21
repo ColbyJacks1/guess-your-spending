@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Guess Your Spending",
-  description: "Think you know where your money goes? Play this fun guessing game with your YNAB data!",
+  description: "Think you know where your money goes? Upload a CSV of your transactions from YNAB, Monarch, Copilot, Empower, Rocket Money or your bank and guess what you spent at your top retailers and categories. Your transactions never leave your browser.",
 };
 
 export default function RootLayout({

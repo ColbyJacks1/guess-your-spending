@@ -11,14 +11,42 @@ interface RevealCardProps {
   categoryName: string;
   guess: number;
   actual: number;
+  transactionCount: number;
+  monthlyAverage: number | null; // null when the period is too short for a monthly figure
   onNext: () => void;
   isLast: boolean;
 }
+
+/**
+ * The small line under an amount: "≈ $85 a month · 14 transactions".
+ * A missing or null monthly average leaves the monthly part out, a missing
+ * count leaves the count out, and null comes back when nothing is left.
+ * Shared with the results page so both use the same wording.
+ */
+export function describeSpending(
+  transactionCount: number | undefined,
+  monthlyAverage: number | null | undefined
+): string | null {
+  const parts: string[] = [];
+  if (typeof monthlyAverage === 'number') {
+    parts.push(`≈ ${formatCurrency(monthlyAverage)} a month`);
+  }
+  if (typeof transactionCount === 'number') {
+    parts.push(`${transactionCount} ${transactionCount === 1 ? 'transaction' : 'transactions'}`);
+  }
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+// Elements that act on Enter themselves. A key press that lands on one of them
+// must not also advance the card.
+const HANDLES_ENTER = 'button, a, input, select, textarea';
 
 export function RevealCard({
   categoryName,
   guess,
   actual,
+  transactionCount,
+  monthlyAverage,
   onNext,
   isLast,
 }: RevealCardProps) {
@@ -29,12 +57,14 @@ export function RevealCard({
     return () => clearTimeout(timer);
   }, []);
 
-  // Handle Enter key to advance
+  // Enter anywhere on the page advances. Skipped when the key is being held
+  // down, and when it lands on a control that handles Enter itself (the Next
+  // button turns it into a click), so one press never advances twice.
   useEffect(() => {
     const handleKeyPress = (e: KeyboardEvent) => {
-      if (e.key === 'Enter') {
-        onNext();
-      }
+      if (e.key !== 'Enter' || e.repeat || e.defaultPrevented) return;
+      if (e.target instanceof Element && e.target.closest(HANDLES_ENTER)) return;
+      onNext();
     };
 
     window.addEventListener('keydown', handleKeyPress);
@@ -55,6 +85,7 @@ export function RevealCard({
   };
   
   const reaction = getReaction();
+  const spendingDetail = describeSpending(transactionCount, monthlyAverage);
 
   return (
     <Card className={cn(
@@ -62,7 +93,7 @@ export function RevealCard({
       isRevealing && 'scale-95 opacity-0'
     )}>
       <CardHeader>
-        <CardTitle className="text-2xl text-center">
+        <CardTitle className="min-w-0 text-2xl leading-tight text-center break-words">
           Your spending on{' '}
           <span className="text-primary">{categoryName}</span>
         </CardTitle>
@@ -82,6 +113,9 @@ export function RevealCard({
           <p className="text-4xl font-bold text-primary mb-2">
             {formatCurrency(actual)}
           </p>
+          {spendingDetail && (
+            <p className="text-sm text-muted-foreground">{spendingDetail}</p>
+          )}
         </div>
 
         {/* Accuracy Feedback */}

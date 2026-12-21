@@ -1,69 +1,67 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { ResultsSummary } from '@/components/ResultsSummary';
 import { Button } from '@/components/ui/button';
-import { GameResult } from '@/lib/types';
+import { useHydrated } from '@/lib/hooks';
+import {
+  clearAll,
+  clearResults,
+  loadResults,
+  saveContinue,
+  saveSettings,
+  type StoredResults,
+} from '@/lib/storage';
 import { RotateCcw, Home, Play } from 'lucide-react';
 
 export default function ResultsPage() {
   const router = useRouter();
-  const [results, setResults] = useState<GameResult[]>([]);
-  const [mode, setMode] = useState<'retailer' | 'category'>('retailer');
-  const [completedNames, setCompletedNames] = useState<string[]>([]);
-  const [hasMoreCategories, setHasMoreCategories] = useState(false);
+  const hydrated = useHydrated();
 
+  // Session storage can only be read in the browser, after hydration.
+  const stored = useMemo(() => (hydrated ? loadResults() : null), [hydrated]);
+  const hasResults = stored !== null && stored.results.length > 0;
+
+  // Nothing to show (opened directly, or the tab's storage was cleared): go home.
   useEffect(() => {
-    const stored = sessionStorage.getItem('game-results');
-    if (!stored) {
-      router.push('/');
-      return;
+    if (hydrated && !hasResults) {
+      router.replace('/');
     }
+  }, [hydrated, hasResults, router]);
 
-    try {
-      const parsed = JSON.parse(stored);
-      setResults(parsed.results);
-      setMode(parsed.mode);
-      setCompletedNames(parsed.completedNames || []);
-      
-      // Check if there could be more categories (simple heuristic)
-      // More precise check would require transactions, but this gives a reasonable indicator
-      const totalCompleted = parsed.completedNames?.length || parsed.results?.length || 0;
-      setHasMoreCategories(totalCompleted < 50); // Assume there could be more if under 50
-    } catch (error) {
-      console.error('Failed to parse results:', error);
-      router.push('/');
-    }
-  }, [router]);
+  if (!hydrated || stored === null || stored.results.length === 0) {
+    return null;
+  }
+
+  return <ResultsView stored={stored} />;
+}
+
+function ResultsView({ stored }: { stored: StoredResults }) {
+  const router = useRouter();
+  const { mode, results, completedNames, hasMore, totalSpent, rangeLabel, dateSelection } = stored;
+  const otherMode = mode === 'retailer' ? 'category' : 'retailer';
 
   const handlePlayAgain = () => {
-    // Clear session storage
-    sessionStorage.removeItem('game-results');
-    sessionStorage.removeItem('transactions');
+    // Forget the uploaded data and everything else, then start over.
+    clearAll();
     router.push('/');
   };
 
   const handleTryOtherMode = () => {
-    // Keep transactions, just go back to game
-    sessionStorage.removeItem('game-results');
+    // Keep the transactions and the date range; the game opens its setup
+    // screen with the other mode selected.
+    saveSettings({ mode: otherMode, dateSelection });
+    clearResults();
     router.push('/game');
   };
 
   const handleTestMore = () => {
-    // Store completed names for the game to continue from
-    sessionStorage.setItem('continue-game', JSON.stringify({
-      mode,
-      completedNames,
-      results, // Keep accumulated results
-    }));
-    sessionStorage.removeItem('game-results');
-    router.push('/game?continue=true');
+    // The game page picks this up and starts the next round straight away,
+    // skipping what was already guessed and keeping the results so far.
+    saveContinue({ mode, completedNames, results, dateSelection });
+    router.push('/game');
   };
-
-  if (results.length === 0) {
-    return null; // Will redirect in useEffect
-  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900">
@@ -78,11 +76,16 @@ export default function ResultsPage() {
           </div>
 
           {/* Results */}
-          <ResultsSummary results={results} mode={mode} />
+          <ResultsSummary
+            results={results}
+            mode={mode}
+            totalSpent={totalSpent}
+            rangeLabel={rangeLabel}
+          />
 
           {/* Actions */}
           <div className="mt-8 flex flex-col sm:flex-row gap-4 justify-center flex-wrap">
-            {hasMoreCategories && (
+            {hasMore && (
               <Button onClick={handleTestMore} size="lg" className="bg-primary">
                 <Play className="w-4 h-4 mr-2" />
                 Test 10 More
@@ -109,4 +112,3 @@ export default function ResultsPage() {
     </div>
   );
 }
-

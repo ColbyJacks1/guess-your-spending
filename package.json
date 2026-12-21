@@ -4,11 +4,13 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "vitest run",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:tz": "TZ=America/Los_Angeles vitest run && TZ=Asia/Tokyo vitest run && TZ=UTC vitest run"
+    "test:tz": "TZ=America/Los_Angeles vitest run && TZ=Asia/Tokyo vitest run && TZ=UTC vitest run",
+    "check": "tsc --noEmit && eslint && npm run build"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.2.4",

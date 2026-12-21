@@ -14,8 +14,8 @@ export function Footer() {
               Made with 💸 by Colby
             </p>
             <p className="text-xs text-muted-foreground/70 mt-1 flex items-center gap-1 justify-center md:justify-start">
-              <Shield className="w-3 h-3" />
-              Your data stays in your browser
+              <Shield className="w-3 h-3 flex-shrink-0" aria-hidden="true" />
+              Your transactions never leave your browser · anonymous page-view counts only
             </p>
           </div>
 

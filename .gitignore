@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# written by the Next.js dev server on every run; not part of the project
+/AGENTS.md

@@ -4,42 +4,62 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { FileUpload } from '@/components/FileUpload';
 import { ExportGuideTooltip, ExportGuideAccordion } from '@/components/ExportGuide';
-import { parseTransactionCSV } from '@/lib/csv-parser';
+import { Button } from '@/components/ui/button';
+import { parseTransactionCSV, parseTransactionCSVText, type ParseResult } from '@/lib/csv-parser';
+import { generateSampleCSV } from '@/lib/sample-data';
+import { clearAll, saveData, type StoredData } from '@/lib/storage';
 import { Loader2 } from 'lucide-react';
+
+const PARSE_FAILED_MESSAGE = 'Failed to parse CSV file';
+const TOO_LARGE_MESSAGE =
+  'This file is too large to keep in this browser tab. Try exporting a shorter date range.';
+
+/**
+ * Keeps a parsed file for the game page. Returns the message to show when it
+ * could not be kept, or null when the data is saved and the game can start.
+ */
+function storeParsedData(result: ParseResult, source: StoredData['source']): string | null {
+  // A successful parse always carries a summary. If it somehow does not,
+  // treat the file as unreadable instead of making one up.
+  if (!result.success || !result.summary) {
+    return result.error || PARSE_FAILED_MESSAGE;
+  }
+
+  // A new file must not inherit the previous file's settings, results or
+  // half-finished round.
+  clearAll();
+
+  const saved = saveData({ transactions: result.transactions, summary: result.summary, source });
+  return saved ? null : TOO_LARGE_MESSAGE;
+}
 
 export default function Home() {
   const router = useRouter();
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // On success `isProcessing` stays true so nothing can be clicked while the
+  // game page loads. On failure the page goes back to its ready state.
+  const startGameWith = (result: ParseResult, source: StoredData['source']) => {
+    const problem = storeParsedData(result, source);
+    if (problem) {
+      setError(problem);
+      setIsProcessing(false);
+      return;
+    }
+    router.push('/game');
+  };
+
   const handleFileSelect = async (file: File) => {
     setIsProcessing(true);
     setError(null);
+    startGameWith(await parseTransactionCSV(file), 'upload');
+  };
 
-    try {
-      const result = await parseTransactionCSV(file);
-
-      if (!result.success) {
-        setError(result.error || 'Failed to parse CSV file');
-        setIsProcessing(false);
-        return;
-      }
-
-      if (result.transactions.length === 0) {
-        setError('No valid transactions found in the file');
-        setIsProcessing(false);
-        return;
-      }
-
-      // Store transactions in sessionStorage for the game page
-      sessionStorage.setItem('transactions', JSON.stringify(result.transactions));
-
-      // Navigate to game page
-      router.push('/game');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred');
-      setIsProcessing(false);
-    }
+  const handleSampleData = () => {
+    setIsProcessing(true);
+    setError(null);
+    startGameWith(parseTransactionCSVText(generateSampleCSV()), 'sample');
   };
 
   return (
@@ -64,6 +84,20 @@ export default function Home() {
             <FileUpload onFileSelect={handleFileSelect} disabled={isProcessing} />
           </div>
 
+          {/* Sample Data */}
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 mb-4">
+            <span className="text-sm text-muted-foreground">No file handy?</span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleSampleData}
+              disabled={isProcessing}
+            >
+              Try with sample data
+            </Button>
+          </div>
+
           {/* Export Help Link */}
           <div className="text-center mb-8">
             <ExportGuideAccordion />
@@ -72,7 +106,7 @@ export default function Home() {
           {/* Processing State */}
           {isProcessing && (
             <div className="flex items-center justify-center gap-3 p-4 bg-blue-50 dark:bg-blue-950 rounded-lg border border-blue-200 dark:border-blue-800">
-              <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
+              <Loader2 className="w-5 h-5 animate-spin text-blue-600" aria-hidden="true" />
               <p className="text-sm text-blue-600 dark:text-blue-400">
                 Processing your spending data...
               </p>
@@ -81,7 +115,10 @@ export default function Home() {
 
           {/* Error State */}
           {error && (
-            <div className="p-4 bg-red-50 dark:bg-red-950 rounded-lg border border-red-200 dark:border-red-800">
+            <div
+              role="alert"
+              className="p-4 bg-red-50 dark:bg-red-950 rounded-lg border border-red-200 dark:border-red-800"
+            >
               <p className="text-sm text-red-600 dark:text-red-400">
                 <strong>Error:</strong> {error}
               </p>
@@ -89,7 +126,7 @@ export default function Home() {
           )}
 
           {/* How It Works */}
-          {!isProcessing && !error && (
+          {!isProcessing && (
             <div className="mt-12 space-y-6">
               <h2 className="text-2xl font-semibold text-center mb-6">How It Works</h2>
               <div className="grid gap-4">
@@ -100,7 +137,8 @@ export default function Home() {
                   <div>
                     <h3 className="font-semibold mb-1">Upload Your Transaction Data</h3>
                     <p className="text-sm text-muted-foreground">
-                      Upload a CSV from YNAB, Mint, your bank, or use our template
+                      Upload a CSV from YNAB, Monarch, Copilot, Empower, Rocket Money or your bank.
+                      No export handy? Fill in our template or try the sample data.
                     </p>
                   </div>
                 </div>

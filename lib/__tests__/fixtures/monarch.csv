@@ -1,0 +1,9 @@
+Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags
+2025-01-03,Acme Corp,Paychecks,Checking,ACME CORP PAYROLL,,3200.00,
+2025-01-04,Whole Foods,Groceries,Credit Card,WHOLEFDS MKT #10234,,-82.15,
+2025-01-06,Savings Account,Transfer,Checking,MOVE TO SAVINGS 4411,,-400.00,
+2025-01-08,Chase Card,Credit Card Payment,Checking,CHASE CARD 0042,,-650.00,
+2025-01-08,Chase Card,Credit Card Payment,Credit Card,THANK YOU,,650.00,
+2025-01-10,Blue Bottle Coffee,Coffee Shops,Credit Card,SQ *BLUE BOTTLE COFFEE,,-5.50,
+2025-01-12,Uber,Taxi & Ride Shares,Credit Card,UBER *TRIP HELP.UBER.COM,,-18.40,
+2025-01-15,Whole Foods,Groceries,Credit Card,WHOLEFDS MKT #10234,,-41.85,

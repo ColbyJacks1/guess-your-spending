@@ -1,0 +1,8 @@
+"Account","Flag","Date","Payee","Category Group/Category","Category Group","Category","Memo","Outflow","Inflow","Cleared"
+"Checking","","01/02/2025","Starting Balance","Inflow: Ready to Assign","Inflow","Ready to Assign","","$0.00","$2,500.00","Reconciled"
+"Checking","","01/03/2025","Acme Corp","Inflow: Ready to Assign","Inflow","Ready to Assign","January paycheck","$0.00","$3,200.00","Cleared"
+"Checking","","01/05/2025","Amazon","Everyday: Shopping","Everyday","Shopping","","$80.00","$0.00","Cleared"
+"Checking","","01/09/2025","Amazon","Everyday: Shopping","Everyday","Shopping","Returned the lamp","$0.00","$20.00","Cleared"
+"Checking","","01/10/2025","Transfer : Savings","","","","","$500.00","$0.00","Cleared"
+"Checking","","01/12/2025","Whole Foods","Everyday: Groceries","Everyday","Groceries","","$1,054.20","$0.00","Cleared"
+"Checking","","01/15/2025","Corner Bakery","Everyday: Dining Out","Everyday","Dining Out","","$12.50","$0.00","Uncleared"

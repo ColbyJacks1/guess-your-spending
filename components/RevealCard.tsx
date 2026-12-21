@@ -4,21 +4,28 @@ import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { ArrowRight, TrendingUp, TrendingDown } from 'lucide-react';
-import { formatCurrency, calculatePercentageDifference, getAccuracyRating } from '@/lib/utils';
-import { cn } from '@/lib/utils';
+import { cn, formatCurrency, calculatePercentageDifference, describeSpending, getAccuracyRating } from '@/lib/utils';
 
 interface RevealCardProps {
   categoryName: string;
   guess: number;
   actual: number;
+  transactionCount: number;
+  monthlyAverage: number | null; // null when the period is too short for a monthly figure
   onNext: () => void;
   isLast: boolean;
 }
+
+// Elements that act on Enter themselves. A key press that lands on one of them
+// must not also advance the card.
+const HANDLES_ENTER = 'button, a, input, select, textarea';
 
 export function RevealCard({
   categoryName,
   guess,
   actual,
+  transactionCount,
+  monthlyAverage,
   onNext,
   isLast,
 }: RevealCardProps) {
@@ -29,12 +36,17 @@ export function RevealCard({
     return () => clearTimeout(timer);
   }, []);
 
-  // Handle Enter key to advance
+  // Enter anywhere on the page advances. Skipped when the key is being held
+  // down, and when it lands on a control that handles Enter itself (the Next
+  // button turns it into a click), so one press never advances twice.
   useEffect(() => {
     const handleKeyPress = (e: KeyboardEvent) => {
-      if (e.key === 'Enter') {
-        onNext();
-      }
+      if (e.key !== 'Enter' || e.repeat || e.defaultPrevented) return;
+      if (e.target instanceof Element && e.target.closest(HANDLES_ENTER)) return;
+      // Advancing mounts the next question and focuses its input. Without this
+      // the rest of the same key press lands on that input and submits it empty.
+      e.preventDefault();
+      onNext();
     };
 
     window.addEventListener('keydown', handleKeyPress);
@@ -55,6 +67,7 @@ export function RevealCard({
   };
   
   const reaction = getReaction();
+  const spendingDetail = describeSpending(transactionCount, monthlyAverage);
 
   return (
     <Card className={cn(
@@ -62,7 +75,7 @@ export function RevealCard({
       isRevealing && 'scale-95 opacity-0'
     )}>
       <CardHeader>
-        <CardTitle className="text-2xl text-center">
+        <CardTitle className="min-w-0 text-2xl leading-tight text-center break-words">
           Your spending on{' '}
           <span className="text-primary">{categoryName}</span>
         </CardTitle>
@@ -82,6 +95,7 @@ export function RevealCard({
           <p className="text-4xl font-bold text-primary mb-2">
             {formatCurrency(actual)}
           </p>
+          <p className="text-sm text-muted-foreground">{spendingDetail}</p>
         </div>
 
         {/* Accuracy Feedback */}

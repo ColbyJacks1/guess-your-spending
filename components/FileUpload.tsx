@@ -5,6 +5,15 @@ import { Upload, FileText, X } from 'lucide-react';
 import { Card } from './ui/card';
 import { cn } from '@/lib/utils';
 
+const NOT_CSV_MESSAGE =
+  "That doesn't look like a CSV file. Please choose a file ending in .csv.";
+
+// Check the file name, not the MIME type: browsers report CSV files as
+// text/csv, application/vnd.ms-excel, or nothing at all.
+function isCsvFile(file: File): boolean {
+  return file.name.toLowerCase().endsWith('.csv');
+}
+
 interface FileUploadProps {
   onFileSelect: (file: File) => void;
   disabled?: boolean;
@@ -13,6 +22,7 @@ interface FileUploadProps {
 export function FileUpload({ onFileSelect, disabled = false }: FileUploadProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -33,24 +43,35 @@ export function FileUpload({ onFileSelect, disabled = false }: FileUploadProps) 
     if (disabled) return;
 
     const files = Array.from(e.dataTransfer.files);
-    const csvFile = files.find((file) => file.name.endsWith('.csv'));
+    const csvFile = files.find(isCsvFile);
 
     if (csvFile) {
+      setFileError(null);
       setSelectedFile(csvFile);
       onFileSelect(csvFile);
+    } else {
+      setFileError(NOT_CSV_MESSAGE);
     }
   }, [disabled, onFileSelect]);
 
   const handleFileInput = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (files && files.length > 0) {
-      setSelectedFile(files[0]);
-      onFileSelect(files[0]);
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (isCsvFile(file)) {
+      setFileError(null);
+      setSelectedFile(file);
+      onFileSelect(file);
+    } else {
+      setFileError(NOT_CSV_MESSAGE);
+      // Reset so picking the same file again still fires a change event.
+      e.target.value = '';
     }
   }, [onFileSelect]);
 
   const clearFile = useCallback(() => {
     setSelectedFile(null);
+    setFileError(null);
   }, []);
 
   return (
@@ -71,7 +92,7 @@ export function FileUpload({ onFileSelect, disabled = false }: FileUploadProps) 
         {selectedFile ? (
           <div className="space-y-4">
             <div className="flex items-center justify-center gap-3">
-              <FileText className="w-10 h-10 text-primary" />
+              <FileText className="w-10 h-10 text-primary" aria-hidden="true" />
               <div className="text-left">
                 <p className="font-medium">{selectedFile.name}</p>
                 <p className="text-sm text-muted-foreground">
@@ -80,18 +101,20 @@ export function FileUpload({ onFileSelect, disabled = false }: FileUploadProps) 
               </div>
               {!disabled && (
                 <button
+                  type="button"
                   onClick={clearFile}
-                  className="p-1 hover:bg-muted rounded transition-colors"
+                  className="p-1 hover:bg-muted rounded transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   title="Remove file"
+                  aria-label="Remove file"
                 >
-                  <X className="w-5 h-5 text-muted-foreground" />
+                  <X className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
                 </button>
               )}
             </div>
           </div>
         ) : (
           <>
-            <Upload className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
+            <Upload className="w-12 h-12 mx-auto mb-4 text-muted-foreground" aria-hidden="true" />
             <h3 className="text-lg font-semibold mb-2">Upload Your Transactions</h3>
             <p className="text-sm text-muted-foreground mb-4">
               Drag and drop your transaction CSV file here, or click to browse
@@ -101,13 +124,14 @@ export function FileUpload({ onFileSelect, disabled = false }: FileUploadProps) 
               accept=".csv"
               onChange={handleFileInput}
               disabled={disabled}
-              className="hidden"
+              className="peer sr-only"
               id="file-input"
             />
             <label
               htmlFor="file-input"
               className={cn(
                 'inline-block px-4 py-2 bg-primary text-primary-foreground rounded-md transition-colors cursor-pointer',
+                'peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-card',
                 !disabled && 'hover:bg-primary/90',
                 disabled && 'cursor-not-allowed'
               )}
@@ -118,6 +142,11 @@ export function FileUpload({ onFileSelect, disabled = false }: FileUploadProps) 
               Your data stays in your browser - nothing is uploaded to a server
             </p>
           </>
+        )}
+        {fileError && (
+          <p role="alert" className="mt-4 text-sm font-medium text-destructive">
+            {fileError}
+          </p>
         )}
       </div>
     </Card>

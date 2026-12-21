@@ -334,6 +334,17 @@ export function monthsSpanned(range: DayRange | null, extent: { first: string; l
   return days > 0 ? days / DAYS_PER_MONTH : 0;
 }
 
+/**
+ * The days a range really has data for: the part of the range that falls
+ * inside the extent. A null range means the whole extent. Null when the two
+ * do not overlap. `monthsSpanned` measures the same stretch.
+ */
+export function coveredRange(range: DayRange | null, extent: { first: string; last: string }): DayRange | null {
+  const start = range && range.start > extent.first ? range.start : extent.first;
+  const end = range && range.end < extent.last ? range.end : extent.last;
+  return start <= end ? { start, end } : null;
+}
+
 function formatDay(iso: string): string {
   const parts = readISODay(iso);
   return parts ? `${MONTH_ABBR[parts.m - 1]} ${parts.d}, ${parts.y}` : iso;

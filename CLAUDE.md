@@ -22,6 +22,8 @@ The owner wants AI sessions to make all changes without breaking the app. Stabil
 - `lib/dates.ts`: all date logic. Dates are ISO day strings (`YYYY-MM-DD`) and compare as strings. Never build a `Date` from a transaction date string.
 - `lib/merchant.ts`: cleans merchant names so spellings of one store group together.
 - `lib/aggregator.ts`: totals by retailer or category.
+- `lib/results.ts`: the wording of the results page (headline, which way the guesses leaned, score verdict, biggest miss).
+- `lib/utils.ts`: `parseGuess` reads a typed guess ("2k", "$1,200.50") and returns null for anything it is not sure of.
 - `lib/storage.ts`: the only code that touches `sessionStorage`. Pages read it after `useHydrated()` (`lib/hooks.ts`), never with `setState` in an effect.
 - `app/page.tsx` (upload), `app/game/page.tsx` (setup and rounds), `app/results/page.tsx`.
 

@@ -18,6 +18,28 @@ export function formatCurrency(amount: number): string {
 }
 
 /**
+ * Reads a typed guess as dollars. Understands "3500", "$3,500", "1,200.50",
+ * "2 000", "2k" and "1.5k". Returns null for anything else, so a typo is never
+ * quietly read as a different number ("2k" must not become $2).
+ */
+export function parseGuess(text: string): number | null {
+  const cleaned = text.replace(/\s+/g, '').replace(/^\$/, '');
+  // Whole part (plain digits, or groups of three split by commas), an optional
+  // decimal part, and an optional k (thousand) or m (million).
+  const match = /^(\d{1,3}(?:,\d{3})+|\d*)(?:\.(\d*))?([km])?$/i.exec(cleaned);
+  if (!match) return null;
+
+  const whole = match[1].replace(/,/g, '');
+  const fraction = match[2] ?? '';
+  if (whole === '' && fraction === '') return null; // no digits at all
+
+  const suffix = (match[3] ?? '').toLowerCase();
+  const multiplier = suffix === 'k' ? 1_000 : suffix === 'm' ? 1_000_000 : 1;
+  const amount = Math.round(Number(`${whole || '0'}.${fraction || '0'}`) * multiplier * 100) / 100;
+  return Number.isFinite(amount) ? amount : null;
+}
+
+/**
  * Calculate the percentage difference between two numbers
  */
 export function calculatePercentageDifference(guess: number, actual: number): number {

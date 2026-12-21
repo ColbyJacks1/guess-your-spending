@@ -117,7 +117,7 @@ export function FileUpload({ onFileSelect, disabled = false }: FileUploadProps) 
             <Upload className="w-12 h-12 mx-auto mb-4 text-muted-foreground" aria-hidden="true" />
             <h3 className="text-lg font-semibold mb-2">Upload Your Transactions</h3>
             <p className="text-sm text-muted-foreground mb-4">
-              Drag and drop your transaction CSV file here, or click to browse
+              Choose a CSV file of your transactions, or drag one here
             </p>
             <input
               type="file"

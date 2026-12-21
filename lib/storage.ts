@@ -13,7 +13,8 @@ export interface StoredData { transactions: Transaction[]; summary: ImportSummar
 export interface GameSettings { mode: GameMode; dateSelection: DateSelection }
 export interface StoredResults {
   mode: GameMode; results: GameResult[]; completedNames: string[];
-  hasMore: boolean; totalSpent: number; rangeLabel: string; dateSelection: DateSelection;
+  nextRoundSize: number; // how many more can be guessed in the next round; 0 when nothing is left
+  totalSpent: number; rangeLabel: string; dateSelection: DateSelection;
 }
 export interface ContinueState { mode: GameMode; completedNames: string[]; results: GameResult[]; dateSelection: DateSelection }
 
@@ -184,7 +185,8 @@ function isStoredResults(value: unknown): value is StoredResults {
     isGameMode(value.mode) &&
     isArrayOf(value.results, isGameResult) &&
     isArrayOf(value.completedNames, isString) &&
-    typeof value.hasMore === 'boolean' &&
+    isInteger(value.nextRoundSize) &&
+    value.nextRoundSize >= 0 &&
     isNumber(value.totalSpent) &&
     isString(value.rangeLabel) &&
     isDateSelection(value.dateSelection)

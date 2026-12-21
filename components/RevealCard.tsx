@@ -3,11 +3,15 @@
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
-import { ArrowRight, TrendingUp, TrendingDown } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
+import type { GameMode } from '@/lib/types';
 import { cn, formatCurrency, calculatePercentageDifference, describeSpending, getAccuracyRating } from '@/lib/utils';
+import { getMiss } from '@/lib/results';
 
 interface RevealCardProps {
   categoryName: string;
+  mode: GameMode;
+  periodLabel: string; // the dates the amounts cover
   guess: number;
   actual: number;
   transactionCount: number;
@@ -22,6 +26,8 @@ const HANDLES_ENTER = 'button, a, input, select, textarea';
 
 export function RevealCard({
   categoryName,
+  mode,
+  periodLabel,
   guess,
   actual,
   transactionCount,
@@ -56,6 +62,7 @@ export function RevealCard({
   const difference = actual - guess;
   const percentOff = calculatePercentageDifference(guess, actual);
   const accuracy = getAccuracyRating(percentOff);
+  const miss = getMiss({ difference });
   
   // Get reaction based on accuracy
   const getReaction = () => {
@@ -76,9 +83,10 @@ export function RevealCard({
     )}>
       <CardHeader>
         <CardTitle className="min-w-0 text-2xl leading-tight text-center break-words">
-          Your spending on{' '}
+          Your spending {mode === 'retailer' ? 'at' : 'on'}{' '}
           <span className="text-primary">{categoryName}</span>
         </CardTitle>
+        <p className="text-sm text-muted-foreground text-center">{periodLabel}</p>
       </CardHeader>
       <CardContent className="space-y-6">
         {/* The Reveal */}
@@ -108,29 +116,32 @@ export function RevealCard({
             {reaction.message}
           </p>
           
-          <div className="flex items-center justify-center gap-2">
-            {difference > 0 ? (
-              <TrendingUp className="w-5 h-5 text-orange-500" />
-            ) : difference < 0 ? (
-              <TrendingDown className="w-5 h-5 text-green-500" />
-            ) : null}
-            <p className="text-lg">
-              You were{' '}
-              <span className={cn('font-bold', accuracy.color)}>
-                {formatCurrency(Math.abs(difference))}
-              </span>{' '}
-              {difference > 0 ? 'under' : difference < 0 ? 'over' : 'exactly right!'}
-            </p>
-          </div>
-          
-          <p className="text-sm text-muted-foreground">
-            {percentOff.toFixed(1)}% off from actual
+          <p className="text-lg">
+            {miss === 'exact' ? (
+              <>
+                You were <span className={cn('font-bold', accuracy.color)}>exactly right</span>
+              </>
+            ) : (
+              <>
+                You guessed{' '}
+                <span className={cn('font-bold', accuracy.color)}>
+                  {formatCurrency(Math.abs(difference))}
+                </span>{' '}
+                too {miss}
+              </>
+            )}
           </p>
+
+          {miss !== 'exact' && (
+            <p className="text-sm text-muted-foreground">
+              Off by {percentOff.toFixed(0)}%
+            </p>
+          )}
         </div>
 
         {/* Next Button */}
         <Button onClick={onNext} className="w-full" size="lg">
-          {isLast ? 'See Final Results' : 'Next Category'}
+          {isLast ? 'See My Results' : 'Next'}
           <ArrowRight className="w-5 h-5 ml-2" />
         </Button>
       </CardContent>

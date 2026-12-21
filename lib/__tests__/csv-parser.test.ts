@@ -597,6 +597,64 @@ describe('what counts as spending', () => {
     expect(summaryOf(result).skipped.transfer).toBe(1);
   });
 
+  // Autopay and online payment are ways of paying, not a kind of row. A phone
+  // bill on autopay is spending; only a payment to a credit card is skipped.
+  it.each([
+    'VERIZON WIRELESS AUTOPAY',
+    'COMCAST ONLINE PAYMENT',
+    'TMOBILE*AUTO PAY',
+    'DUKE ENERGY E-PAYMENT',
+    'STATE FARM AUTO-PAY 0042',
+    'CITY WATER EPAY',
+    'SPECTRUM ONLINE PMT',
+    'WELLS FARGO MORTGAGE AUTOPAY',
+    'CHASE AUTO LOAN AUTOPAY',
+  ])('keeps %j: a bill paid by autopay or online is spending', (description) => {
+    const result = parseTransactionCSVText(
+      `${header}2025-01-05,Corner Bakery,-12.50,Dining\n2025-01-07,${description},-25.00,\n`,
+    );
+    expect(descriptions(result)).toEqual(['Corner Bakery', description]);
+    expect(summaryOf(result).skipped).toEqual(NO_SKIPS);
+  });
+
+  it.each([
+    'CHASE CREDIT CRD AUTOPAY',
+    'CHASE CREDIT CRD EPAY',
+    'AMEX EPAYMENT',
+    'CAPITAL ONE ONLINE PMT',
+    'CAPITAL ONE CRCARDPMT',
+    'BARCLAYCARD US AUTOPAY',
+    'Payment to Chase card ending in 1234',
+    'AUTOPAY PAYMENT',
+    'ONLINE PAYMENT REF 88213',
+  ])('skips %j: a payment to a credit card', (description) => {
+    const result = parseTransactionCSVText(
+      `${header}2025-01-05,Corner Bakery,-12.50,Dining\n2025-01-07,${description},-25.00,\n`,
+    );
+    expect(descriptions(result)).toEqual(['Corner Bakery']);
+    expect(summaryOf(result).skipped.transfer).toBe(1);
+  });
+
+  it('skips an autopay or online payment that is money in: the payment arriving on a card statement', () => {
+    const result = parseTransactionCSVText(
+      `${header}2025-01-05,Corner Bakery,-12.50,Dining\n2025-01-06,Corner Bakery,-3.50,Dining\n` +
+        '2025-01-07,MOBILE ONLINE PAYMENT FROM CHK 1234,25.00,\n2025-01-08,AUTOPAY 250108 CHK 1234,40.00,\n',
+    );
+    expect(descriptions(result)).toEqual(['Corner Bakery', 'Corner Bakery']);
+    expect(summaryOf(result).skipped).toEqual({ ...NO_SKIPS, transfer: 2 });
+  });
+
+  it('counts an autopay bill toward its retailer', () => {
+    const result = parseTransactionCSVText(
+      `${header}2025-01-05,VERIZON WIRELESS AUTOPAY,-85.00,\n2025-02-05,VERIZON WIRELESS AUTOPAY,-85.00,\n2025-02-20,CHASE CREDIT CRD AUTOPAY,-850.00,\n`,
+    );
+    const summary = summaryOf(result);
+    expect(summary.kept).toBe(2);
+    expect(summary.skipped).toEqual({ ...NO_SKIPS, transfer: 1 });
+    expect(result.transactions.reduce((sum, t) => sum + t.amount, 0)).toBe(170);
+    expect(new Set(result.transactions.map((t) => t.merchant)).size).toBe(1);
+  });
+
   // An Amazon employee's paycheck cleans up to the merchant "Amazon". It must
   // not be netted against their Amazon shopping as if it were a refund.
   it('skips pay and deposits from an employer that shares a name with a store', () => {

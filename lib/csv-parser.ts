@@ -203,9 +203,8 @@ function computeSpend(rows: CsvRow[], mapping: ColumnMapping, typeValues: string
 // Pass 2: classify each row
 // ---------------------------------------------------------------------------
 
-// Whole words and phrases only, so "auto pay" does not match "AUTO PAYMENT"
-// (a car loan) and "epayment" does not match "PREPAYMENT" or "REPAYMENT".
-// "auto pay" and "epayment" also come hyphenated ("AUTO-PAY", "E-PAYMENT").
+// Always a transfer, whichever way the money went. Whole words and phrases
+// only, so "transfer" does not match "TRANSFERWISE".
 const TRANSFER_PHRASES = new RegExp(
   '\\b(?:' +
     [
@@ -213,15 +212,29 @@ const TRANSFER_PHRASES = new RegExp(
       'payment thank you',
       'payment - thank you',
       'payment received',
-      'auto[- ]?pay',
-      'online payment',
       'credit card payment',
       'cc payment',
-      'e[- ]?payment',
+      'crcardpmt',
+      'payment to \\w+ card',
       'starting balance',
     ].join('|') +
     ')\\b',
 );
+// Ways of paying, used by card payments and ordinary bills alike: "CHASE
+// CREDIT CRD AUTOPAY" pays off a card, "VERIZON WIRELESS AUTOPAY" is a phone
+// bill. Whole words only, so "auto pay" does not match "AUTO PAYMENT" (a car
+// loan) and "epayment" does not match "PREPAYMENT" or "REPAYMENT".
+const PAYMENT_METHODS = 'auto[- ]?pay|online (?:payment|pymt|pmt)|e[- ]?pay(?:ment)?';
+const PAYMENT_METHOD = new RegExp(`\\b(?:${PAYMENT_METHODS})\\b`);
+const PAYMENT_METHOD_ALL = new RegExp(`\\b(?:${PAYMENT_METHODS})\\b`, 'g');
+// A card, or a company best known for issuing them.
+const CARD_WORDS =
+  /\b(?:card|crd|visa|mastercard|amex|american express|discover|capital one|chase|citi|citibank|citicards?|barclays?|barclaycard|synchrony|bank of america|bofa|wells fargo|usaa|us bank)\b/;
+// The same companies also lend: "CHASE AUTO LOAN AUTOPAY" is spending.
+const LOAN_WORDS = /\b(?:mortgage|mtg|loan|lease|auto finance)\b/;
+// What is left of a description that names no one: "ONLINE PAYMENT REF 88213".
+const PAYMENT_FILLER =
+  /\b(?:payment|pymt|pmt|thank|you|ref|id|web|ppd|des|to|from|mobile|online|automatic|ach|debit|conf|confirmation)\b|[^a-z]/g;
 // Money coming in that calls itself pay, a deposit or a payout is income, even
 // when the payer shares a name with a store: an Amazon employee's
 // "AMAZON.COM SVCS PAYROLL" cleans up to the merchant "Amazon" and would
@@ -244,8 +257,28 @@ function searchable(description: string): string {
   return description.toLowerCase().replace(/\s+/g, ' ');
 }
 
-function isTransfer(description: string, category: string, type: string, typeIsDebitCredit: boolean): boolean {
-  if (TRANSFER_PHRASES.test(searchable(description))) return true;
+/**
+ * Whether a row that says "autopay", "online payment" or "epay" is a payment
+ * to a credit card. A bill paid that way is spending, so this is true only
+ * when the money came in (the payment arriving on a card statement), when the
+ * description names a card or a card issuer, or when it names no one at all.
+ */
+function isCardPayment(text: string, amount: number): boolean {
+  if (!PAYMENT_METHOD.test(text)) return false;
+  if (amount < 0) return true;
+  if (CARD_WORDS.test(text)) return !LOAN_WORDS.test(text);
+  return text.replace(PAYMENT_METHOD_ALL, ' ').replace(PAYMENT_FILLER, '') === '';
+}
+
+function isTransfer(
+  description: string,
+  amount: number,
+  category: string,
+  type: string,
+  typeIsDebitCredit: boolean,
+): boolean {
+  const text = searchable(description);
+  if (TRANSFER_PHRASES.test(text) || isCardPayment(text, amount)) return true;
   if (TRANSFER_CATEGORIES.has(category)) return true;
   return !typeIsDebitCredit && TRANSFER_TYPES.has(type);
 }
@@ -314,7 +347,7 @@ function parseRows(rows: CsvRow[], mapping: ColumnMapping): ParseResult {
     const category = cell(row, mapping.category);
     const categoryKey = category.toLowerCase();
     const type = typeValues[index];
-    if (isTransfer(description, categoryKey, type, typeIsDebitCredit)) {
+    if (isTransfer(description, amount, categoryKey, type, typeIsDebitCredit)) {
       summary.skipped.transfer++;
       return;
     }

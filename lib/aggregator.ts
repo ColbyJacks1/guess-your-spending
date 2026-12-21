@@ -1,48 +1,53 @@
-import { Transaction, SpendingCategory } from './types';
+import { getDataExtent, parseISODay } from './dates';
+import { GameMode, Transaction, SpendingCategory } from './types';
 import { DateRange, filterTransactionsByDate } from './utils';
 
 export interface AggregationOptions {
-  mode: 'retailer' | 'category';
-  topN?: number; // How many top categories to return
-  minAmount?: number; // Minimum amount to include
-  dateRange?: DateRange | null; // Optional date range filter
+  mode: GameMode;
+  topN?: number; // How many of the biggest groups to return. Omitted: all of them.
+  minAmount?: number; // Minimum net amount to include
   excludeNames?: string[]; // Categories/retailers to exclude (already guessed)
+  dateRange?: DateRange | null; // Old date filter, kept until the game page filters by day range itself
 }
 
 /**
- * Aggregate transactions by retailer or category
+ * Aggregate transactions by retailer (the cleaned merchant name) or category.
+ *
+ * `amount` is the net sum (purchases minus refunds), rounded to cents.
+ * `transactionCount` counts purchases only (rows with `amount > 0`).
+ * Biggest first. The caller filters by date first.
  */
 export function aggregateTransactions(
   transactions: Transaction[],
   options: AggregationOptions
 ): SpendingCategory[] {
-  const { mode, topN = 10, minAmount = 0, dateRange, excludeNames = [] } = options;
+  const { mode, topN, minAmount = 0, dateRange, excludeNames = [] } = options;
 
   // Filter transactions by date range if provided
-  const filteredTransactions = dateRange 
+  const filteredTransactions = dateRange
     ? filterTransactionsByDate(transactions, dateRange)
     : transactions;
 
-  // Group transactions
+  const excluded = new Set(excludeNames);
   const grouped = new Map<string, { total: number; count: number }>();
 
   filteredTransactions.forEach((transaction) => {
-    const key = mode === 'retailer' ? transaction.description : transaction.category;
+    const key = mode === 'retailer' ? transaction.merchant : transaction.category;
 
-    // Skip empty categories (for category mode)
+    // Skip rows with nothing to group by (no category, in category mode)
     if (!key || key.trim() === '') {
       return;
     }
 
     // Skip excluded names (already guessed)
-    if (excludeNames.includes(key)) {
+    if (excluded.has(key)) {
       return;
     }
 
     const existing = grouped.get(key) || { total: 0, count: 0 };
     grouped.set(key, {
       total: existing.total + transaction.amount,
-      count: existing.count + 1,
+      count: existing.count + (transaction.amount > 0 ? 1 : 0),
     });
   });
 
@@ -50,15 +55,15 @@ export function aggregateTransactions(
   const categories: SpendingCategory[] = Array.from(grouped.entries())
     .map(([name, data]) => ({
       name,
-      amount: data.total,
+      amount: Math.round(data.total * 100) / 100,
       transactionCount: data.count,
     }))
     .filter((cat) => cat.amount >= minAmount);
 
-  // Sort by amount (descending) and take top N
+  // Sort by amount (descending) and take the top N when asked to
   categories.sort((a, b) => b.amount - a.amount);
 
-  return categories.slice(0, topN);
+  return topN === undefined ? categories : categories.slice(0, topN);
 }
 
 /**
@@ -75,21 +80,13 @@ export function getDateRange(transactions: Transaction[]): {
   start: string;
   end: string;
 } {
-  if (transactions.length === 0) {
+  const extent = getDataExtent(transactions);
+  if (!extent) {
     return { start: '', end: '' };
   }
 
-  const dates = transactions.map((t) => new Date(t.date)).filter((d) => !isNaN(d.getTime()));
-
-  if (dates.length === 0) {
-    return { start: '', end: '' };
-  }
-
-  const sortedDates = dates.sort((a, b) => a.getTime() - b.getTime());
-  
   return {
-    start: sortedDates[0].toLocaleDateString(),
-    end: sortedDates[sortedDates.length - 1].toLocaleDateString(),
+    start: parseISODay(extent.first).toLocaleDateString(),
+    end: parseISODay(extent.last).toLocaleDateString(),
   };
 }
-

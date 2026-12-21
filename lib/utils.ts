@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
+import { getYearsWithData, toISODay } from "./dates"
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -163,7 +164,9 @@ export function getCustomDateRange(year: number, month?: number): DateRange {
 }
 
 /**
- * Filter transactions by date range
+ * Filter transactions by date range.
+ * Transaction dates are ISO day strings ("YYYY-MM-DD"), so the range is turned
+ * into ISO days and compared as plain strings (both ends inclusive).
  */
 export function filterTransactionsByDate<T extends { date: string }>(
   transactions: T[],
@@ -173,26 +176,16 @@ export function filterTransactionsByDate<T extends { date: string }>(
     return transactions;
   }
 
-  return transactions.filter((transaction) => {
-    const transactionDate = new Date(transaction.date);
-    return transactionDate >= dateRange.start && transactionDate <= dateRange.end;
-  });
+  const start = toISODay(dateRange.start);
+  const end = toISODay(dateRange.end);
+  return transactions.filter((transaction) => transaction.date >= start && transaction.date <= end);
 }
 
 /**
- * Get available years from transactions
+ * Get available years from transactions (newest first), read from the ISO day strings
  */
 export function getAvailableYears<T extends { date: string }>(transactions: T[]): number[] {
-  const years = new Set<number>();
-  
-  transactions.forEach((transaction) => {
-    const date = new Date(transaction.date);
-    if (!isNaN(date.getTime())) {
-      years.add(date.getFullYear());
-    }
-  });
-
-  return Array.from(years).sort((a, b) => b - a); // Descending order
+  return getYearsWithData(transactions);
 }
 
 /**

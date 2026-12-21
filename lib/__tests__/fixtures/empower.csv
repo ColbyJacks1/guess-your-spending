@@ -1,0 +1,9 @@
+Date,Account,Description,Category,Tags,Amount
+2025-03-01,Checking,ACME CORP PAYROLL,Paychecks/Salary,,3200.00
+2025-03-02,Visa,AMAZON MKTPL*AB12CD,General Merchandise,,-45.10
+2025-03-03,Visa,Amazon.com*XY99,General Merchandise,,-30.00
+2025-03-05,Visa,AMZN Mktp US*ZZ11,General Merchandise,,-24.90
+2025-03-06,Visa,AMAZON MKTPL*RT77,General Merchandise,,20.00
+2025-03-07,Checking,CHASE CREDIT CRD AUTOPAY,Credit Card Payments,,-850.00
+2025-03-09,Visa,COSTCO WHSE #0123,Groceries,,-142.33
+2025-03-11,Visa,TRADER JOE S #123,Groceries,,-58.07

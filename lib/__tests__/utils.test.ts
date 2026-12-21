@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateOverallScore, calculatePercentageDifference } from '@/lib/utils';
+import { calculateOverallScore, calculatePercentageDifference, describeSpending } from '@/lib/utils';
 
 describe('calculatePercentageDifference', () => {
   it('is the absolute gap as a percentage of the actual amount', () => {
@@ -25,5 +25,19 @@ describe('calculateOverallScore', () => {
 
   it('caps each miss at 100 percent', () => {
     expect(calculateOverallScore([{ percentOff: 500 }, { percentOff: 0 }])).toBe(50);
+  });
+});
+
+describe('describeSpending', () => {
+  it('gives the monthly average and the transaction count', () => {
+    expect(describeSpending(14, 85.4)).toBe('≈ $85 a month · 14 transactions');
+  });
+
+  it('uses the singular for one transaction', () => {
+    expect(describeSpending(1, 12)).toBe('≈ $12 a month · 1 transaction');
+  });
+
+  it('leaves the monthly part out when there is no monthly average', () => {
+    expect(describeSpending(3, null)).toBe('3 transactions');
   });
 });

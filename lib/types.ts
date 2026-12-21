@@ -21,9 +21,8 @@ export interface GameResult {
   actual: number;
   difference: number;             // actual - guess
   percentOff: number;
-  // Optional until the game page fills them in; they become required after that.
-  transactionCount?: number;
-  monthlyAverage?: number | null; // null when the period is shorter than 1.5 months
+  transactionCount: number;
+  monthlyAverage: number | null;  // null when the period is shorter than 1.5 months
 }
 
 // What the parser did with the rows of a file.

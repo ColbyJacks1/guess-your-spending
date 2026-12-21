@@ -389,6 +389,3 @@ export async function parseTransactionCSV(file: File): Promise<ParseResult> {
     return fail(error instanceof Error ? error.message : 'Unknown error reading the file');
   }
 }
-
-// Legacy export for backward compatibility
-export const parseYNABCSV = parseTransactionCSV;

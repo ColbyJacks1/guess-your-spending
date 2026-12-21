@@ -1,6 +1,5 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
-import { getYearsWithData, toISODay } from "./dates"
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -15,18 +14,6 @@ export function formatCurrency(amount: number): string {
     currency: 'USD',
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
-  }).format(amount);
-}
-
-/**
- * Format a number as currency with cents
- */
-export function formatCurrencyDetailed(amount: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
   }).format(amount);
 }
 
@@ -95,119 +82,12 @@ export function calculateOverallScore(results: Array<{ percentOff: number }>): n
   return Math.max(0, Math.min(100, 100 - avgPercentOff));
 }
 
-// Date Range Types
-export type DateRangePreset = 'last-month' | 'last-3-months' | 'last-6-months' | 'last-12-months' | 'all-time' | 'custom';
-
-export interface DateRange {
-  start: Date;
-  end: Date;
-}
-
 /**
- * Get date range from a preset option
+ * The small line under an amount: "≈ $85 a month · 14 transactions".
+ * The monthly part is left out when there is no monthly average (the period
+ * is too short for one). Used by the reveal card and the results page.
  */
-export function getDateRangeFromPreset(preset: DateRangePreset): DateRange {
-  const now = new Date();
-  const end = now;
-
-  switch (preset) {
-    case 'last-month': {
-      const start = new Date(now);
-      start.setMonth(start.getMonth() - 1);
-      return { start, end };
-    }
-    case 'last-3-months': {
-      const start = new Date(now);
-      start.setMonth(start.getMonth() - 3);
-      return { start, end };
-    }
-    case 'last-6-months': {
-      const start = new Date(now);
-      start.setMonth(start.getMonth() - 6);
-      return { start, end };
-    }
-    case 'last-12-months': {
-      const start = new Date(now);
-      start.setMonth(start.getMonth() - 12);
-      return { start, end };
-    }
-    case 'all-time': {
-      // Return a very wide range
-      return {
-        start: new Date(2000, 0, 1),
-        end: new Date(2099, 11, 31),
-      };
-    }
-    default:
-      // Default to last 12 months
-      const start = new Date(now);
-      start.setMonth(start.getMonth() - 12);
-      return { start, end };
-  }
-}
-
-/**
- * Get date range for a specific year (and optional month)
- */
-export function getCustomDateRange(year: number, month?: number): DateRange {
-  if (month !== undefined) {
-    // Specific month
-    const start = new Date(year, month, 1);
-    const end = new Date(year, month + 1, 0); // Last day of month
-    return { start, end };
-  } else {
-    // Entire year
-    const start = new Date(year, 0, 1);
-    const end = new Date(year, 11, 31);
-    return { start, end };
-  }
-}
-
-/**
- * Filter transactions by date range.
- * Transaction dates are ISO day strings ("YYYY-MM-DD"), so the range is turned
- * into ISO days and compared as plain strings (both ends inclusive).
- */
-export function filterTransactionsByDate<T extends { date: string }>(
-  transactions: T[],
-  dateRange: DateRange | null
-): T[] {
-  if (!dateRange) {
-    return transactions;
-  }
-
-  const start = toISODay(dateRange.start);
-  const end = toISODay(dateRange.end);
-  return transactions.filter((transaction) => transaction.date >= start && transaction.date <= end);
-}
-
-/**
- * Get available years from transactions (newest first), read from the ISO day strings
- */
-export function getAvailableYears<T extends { date: string }>(transactions: T[]): number[] {
-  return getYearsWithData(transactions);
-}
-
-/**
- * Format a date range for display
- */
-export function formatDateRange(dateRange: DateRange): string {
-  const formatOptions: Intl.DateTimeFormatOptions = { 
-    month: 'short', 
-    year: 'numeric' 
-  };
-
-  const startStr = dateRange.start.toLocaleDateString('en-US', formatOptions);
-  const endStr = dateRange.end.toLocaleDateString('en-US', formatOptions);
-
-  return `${startStr} - ${endStr}`;
-}
-
-/**
- * Get the number of months between two dates
- */
-export function getMonthsBetween(start: Date, end: Date): number {
-  const years = end.getFullYear() - start.getFullYear();
-  const months = end.getMonth() - start.getMonth();
-  return years * 12 + months;
+export function describeSpending(transactionCount: number, monthlyAverage: number | null): string {
+  const count = `${transactionCount.toLocaleString('en-US')} ${transactionCount === 1 ? 'transaction' : 'transactions'}`;
+  return monthlyAverage === null ? count : `≈ ${formatCurrency(monthlyAverage)} a month · ${count}`;
 }

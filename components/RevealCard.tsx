@@ -4,8 +4,7 @@ import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { ArrowRight, TrendingUp, TrendingDown } from 'lucide-react';
-import { formatCurrency, calculatePercentageDifference, getAccuracyRating } from '@/lib/utils';
-import { cn } from '@/lib/utils';
+import { cn, formatCurrency, calculatePercentageDifference, describeSpending, getAccuracyRating } from '@/lib/utils';
 
 interface RevealCardProps {
   categoryName: string;
@@ -15,26 +14,6 @@ interface RevealCardProps {
   monthlyAverage: number | null; // null when the period is too short for a monthly figure
   onNext: () => void;
   isLast: boolean;
-}
-
-/**
- * The small line under an amount: "≈ $85 a month · 14 transactions".
- * A missing or null monthly average leaves the monthly part out, a missing
- * count leaves the count out, and null comes back when nothing is left.
- * Shared with the results page so both use the same wording.
- */
-export function describeSpending(
-  transactionCount: number | undefined,
-  monthlyAverage: number | null | undefined
-): string | null {
-  const parts: string[] = [];
-  if (typeof monthlyAverage === 'number') {
-    parts.push(`≈ ${formatCurrency(monthlyAverage)} a month`);
-  }
-  if (typeof transactionCount === 'number') {
-    parts.push(`${transactionCount} ${transactionCount === 1 ? 'transaction' : 'transactions'}`);
-  }
-  return parts.length > 0 ? parts.join(' · ') : null;
 }
 
 // Elements that act on Enter themselves. A key press that lands on one of them
@@ -113,9 +92,7 @@ export function RevealCard({
           <p className="text-4xl font-bold text-primary mb-2">
             {formatCurrency(actual)}
           </p>
-          {spendingDetail && (
-            <p className="text-sm text-muted-foreground">{spendingDetail}</p>
-          )}
+          <p className="text-sm text-muted-foreground">{spendingDetail}</p>
         </div>
 
         {/* Accuracy Feedback */}

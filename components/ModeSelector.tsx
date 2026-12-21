@@ -3,10 +3,8 @@
 import type { ReactNode } from 'react';
 import { Store, Tags } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import type { GameMode } from '@/lib/types';
 
-// Same shape as the `GameMode` contract for `@/lib/types`. That export is added
-// in a later phase; swap this alias for the import once it exists.
-type GameMode = 'retailer' | 'category';
 
 interface ModeSelectorProps {
   mode: GameMode;

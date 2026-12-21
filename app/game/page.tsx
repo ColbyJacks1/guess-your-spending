@@ -456,8 +456,8 @@ function Game({ data, settings, continueState }: GameProps) {
                 categoryName={lastResult.categoryName}
                 guess={lastResult.guess}
                 actual={lastResult.actual}
-                transactionCount={lastResult.transactionCount ?? 0}
-                monthlyAverage={lastResult.monthlyAverage ?? null}
+                transactionCount={lastResult.transactionCount}
+                monthlyAverage={lastResult.monthlyAverage}
                 onNext={handleNext}
                 isLast={play.currentIndex === play.round.length - 1}
               />

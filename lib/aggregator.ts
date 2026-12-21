@@ -1,13 +1,10 @@
-import { getDataExtent, parseISODay } from './dates';
 import { GameMode, Transaction, SpendingCategory } from './types';
-import { DateRange, filterTransactionsByDate } from './utils';
 
 export interface AggregationOptions {
   mode: GameMode;
   topN?: number; // How many of the biggest groups to return. Omitted: all of them.
   minAmount?: number; // Minimum net amount to include
   excludeNames?: string[]; // Categories/retailers to exclude (already guessed)
-  dateRange?: DateRange | null; // Old date filter, kept until the game page filters by day range itself
 }
 
 /**
@@ -21,17 +18,12 @@ export function aggregateTransactions(
   transactions: Transaction[],
   options: AggregationOptions
 ): SpendingCategory[] {
-  const { mode, topN, minAmount = 0, dateRange, excludeNames = [] } = options;
-
-  // Filter transactions by date range if provided
-  const filteredTransactions = dateRange
-    ? filterTransactionsByDate(transactions, dateRange)
-    : transactions;
+  const { mode, topN, minAmount = 0, excludeNames = [] } = options;
 
   const excluded = new Set(excludeNames);
   const grouped = new Map<string, { total: number; count: number }>();
 
-  filteredTransactions.forEach((transaction) => {
+  transactions.forEach((transaction) => {
     const key = mode === 'retailer' ? transaction.merchant : transaction.category;
 
     // Skip rows with nothing to group by (no category, in category mode)
@@ -64,29 +56,4 @@ export function aggregateTransactions(
   categories.sort((a, b) => b.amount - a.amount);
 
   return topN === undefined ? categories : categories.slice(0, topN);
-}
-
-/**
- * Get total spending from transactions
- */
-export function getTotalSpending(transactions: Transaction[]): number {
-  return transactions.reduce((sum, transaction) => sum + transaction.amount, 0);
-}
-
-/**
- * Get date range from transactions
- */
-export function getDateRange(transactions: Transaction[]): {
-  start: string;
-  end: string;
-} {
-  const extent = getDataExtent(transactions);
-  if (!extent) {
-    return { start: '', end: '' };
-  }
-
-  return {
-    start: parseISODay(extent.first).toLocaleDateString(),
-    end: parseISODay(extent.last).toLocaleDateString(),
-  };
 }

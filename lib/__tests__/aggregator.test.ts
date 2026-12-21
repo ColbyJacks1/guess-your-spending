@@ -127,25 +127,3 @@ describe('aggregateTransactions, category mode', () => {
     expect(aggregateTransactions(TRANSACTIONS, { mode: 'category', topN: 1 }).map((g) => g.name)).toEqual(['Shopping']);
   });
 });
-
-describe('aggregateTransactions, old dateRange option (kept until the game page stops using it)', () => {
-  const dated = [
-    tx('Amazon', 10, 'Shopping', '2024-12-31'),
-    tx('Amazon', 20, 'Shopping', '2025-01-01'),
-    tx('Amazon', 30, 'Shopping', '2025-03-31'),
-    tx('Amazon', 40, 'Shopping', '2025-04-01'),
-  ];
-
-  it('keeps rows from the first day to the last day of the range, inclusive', () => {
-    const groups = aggregateTransactions(dated, {
-      mode: 'retailer',
-      dateRange: { start: new Date(2025, 0, 1), end: new Date(2025, 2, 31) },
-    });
-    expect(groups).toEqual([{ name: 'Amazon', amount: 50, transactionCount: 2 }]);
-  });
-
-  it('ignores a null range', () => {
-    const groups = aggregateTransactions(dated, { mode: 'retailer', dateRange: null });
-    expect(groups).toEqual([{ name: 'Amazon', amount: 100, transactionCount: 4 }]);
-  });
-});

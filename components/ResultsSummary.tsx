@@ -1,9 +1,8 @@
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
-import { describeSpending } from './RevealCard';
 import { GameMode, GameResult } from '@/lib/types';
-import { formatCurrency, calculateOverallScore, getAccuracyRating } from '@/lib/utils';
+import { formatCurrency, calculateOverallScore, describeSpending, getAccuracyRating } from '@/lib/utils';
 import { Trophy, TrendingUp, TrendingDown, Target } from 'lucide-react';
 
 interface ResultsSummaryProps {
@@ -215,9 +214,7 @@ export function ResultsSummary({ results, mode, totalSpent, rangeLabel }: Result
                       <span aria-hidden="true">•</span>
                       <span>Actual: {formatCurrency(result.actual)}</span>
                     </div>
-                    {spendingDetail && (
-                      <p className="text-xs text-muted-foreground">{spendingDetail}</p>
-                    )}
+                    <p className="text-xs text-muted-foreground">{spendingDetail}</p>
                   </div>
                   <div className="shrink-0 text-right">
                     <div className="flex items-center gap-2">

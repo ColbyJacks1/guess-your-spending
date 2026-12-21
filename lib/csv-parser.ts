@@ -203,19 +203,31 @@ function computeSpend(rows: CsvRow[], mapping: ColumnMapping, typeValues: string
 // Pass 2: classify each row
 // ---------------------------------------------------------------------------
 
-const TRANSFER_WORD = /\btransfer\b/;
-const TRANSFER_PHRASES = [
-  'payment thank you',
-  'payment - thank you',
-  'payment received',
-  'autopay',
-  'auto pay',
-  'online payment',
-  'credit card payment',
-  'cc payment',
-  'epayment',
-  'starting balance',
-];
+// Whole words and phrases only, so "auto pay" does not match "AUTO PAYMENT"
+// (a car loan) and "epayment" does not match "PREPAYMENT" or "REPAYMENT".
+// "auto pay" and "epayment" also come hyphenated ("AUTO-PAY", "E-PAYMENT").
+const TRANSFER_PHRASES = new RegExp(
+  '\\b(?:' +
+    [
+      'transfer',
+      'payment thank you',
+      'payment - thank you',
+      'payment received',
+      'auto[- ]?pay',
+      'online payment',
+      'credit card payment',
+      'cc payment',
+      'e[- ]?payment',
+      'starting balance',
+    ].join('|') +
+    ')\\b',
+);
+// Money coming in that calls itself pay, a deposit or a payout is income, even
+// when the payer shares a name with a store: an Amazon employee's
+// "AMAZON.COM SVCS PAYROLL" cleans up to the merchant "Amazon" and would
+// otherwise be netted against their Amazon shopping as a refund.
+const INCOME_WORDS =
+  /\b(?:payroll|paycheck|salary|wages|direct dep(?:osit)?|dir dep|deposit|payout|cashout|cash out|xfer|dividends?|interest)\b/;
 const TRANSFER_CATEGORIES = new Set([
   'transfer',
   'transfers',
@@ -227,10 +239,13 @@ const TRANSFER_TYPES = new Set(['transfer', 'internal transfer']);
 const INCOME_CATEGORY_PREFIXES = ['income', 'inflow'];
 const INCOME_CATEGORIES = new Set(['paycheck', 'paychecks', 'salary', 'wages', 'interest', 'dividends', 'ready to assign']);
 
+/** Lower case with runs of whitespace collapsed, for matching phrases. */
+function searchable(description: string): string {
+  return description.toLowerCase().replace(/\s+/g, ' ');
+}
+
 function isTransfer(description: string, category: string, type: string, typeIsDebitCredit: boolean): boolean {
-  const text = description.toLowerCase().replace(/\s+/g, ' ');
-  if (TRANSFER_WORD.test(text)) return true;
-  if (TRANSFER_PHRASES.some((phrase) => text.includes(phrase))) return true;
+  if (TRANSFER_PHRASES.test(searchable(description))) return true;
   if (TRANSFER_CATEGORIES.has(category)) return true;
   return !typeIsDebitCredit && TRANSFER_TYPES.has(type);
 }
@@ -304,6 +319,11 @@ function parseRows(rows: CsvRow[], mapping: ColumnMapping): ParseResult {
       return;
     }
     if (isIncome(categoryKey, type)) {
+      summary.skipped.income++;
+      return;
+    }
+
+    if (amount < 0 && INCOME_WORDS.test(searchable(description))) {
       summary.skipped.income++;
       return;
     }

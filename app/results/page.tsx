@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { useHydrated } from '@/lib/hooks';
 import {
   clearAll,
-  clearResults,
+  loadData,
   loadResults,
   saveContinue,
   saveSettings,
@@ -48,11 +48,20 @@ function ResultsView({ stored }: { stored: StoredResults }) {
     router.push('/');
   };
 
+  // Category mode needs a Category column, so it is only offered when the
+  // file has one. (Retailer mode always works.)
+  const canTryOtherMode = useMemo(
+    () =>
+      otherMode === 'retailer' ||
+      (loadData()?.transactions.some((t) => typeof t.category === 'string' && t.category.trim() !== '') ?? false),
+    [otherMode]
+  );
+
   const handleTryOtherMode = () => {
     // Keep the transactions and the date range; the game opens its setup
-    // screen with the other mode selected.
+    // screen with the other mode selected. These results stay stored until a
+    // new game replaces them, so the browser's Back button still shows them.
     saveSettings({ mode: otherMode, dateSelection });
-    clearResults();
     router.push('/game');
   };
 
@@ -91,10 +100,12 @@ function ResultsView({ stored }: { stored: StoredResults }) {
                 Test 10 More
               </Button>
             )}
-            <Button onClick={handleTryOtherMode} variant="outline" size="lg">
-              <RotateCcw className="w-4 h-4 mr-2" />
-              Try {mode === 'retailer' ? 'Category' : 'Retailer'} Mode
-            </Button>
+            {canTryOtherMode && (
+              <Button onClick={handleTryOtherMode} variant="outline" size="lg">
+                <RotateCcw className="w-4 h-4 mr-2" />
+                Try {mode === 'retailer' ? 'Category' : 'Retailer'} Mode
+              </Button>
+            )}
             <Button onClick={handlePlayAgain} variant="outline" size="lg">
               <Home className="w-4 h-4 mr-2" />
               Upload New Data

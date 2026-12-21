@@ -577,6 +577,72 @@ describe('what counts as spending', () => {
     },
   );
 
+  // A transfer phrase only counts as a whole phrase: "auto pay" is not "AUTO PAYMENT".
+  it.each(['TOYOTA AUTO PAYMENT', 'PROGRESSIVE AUTO PAYMENT', 'RENT PREPAYMENT', 'STUDENT LOAN REPAYMENT'])(
+    'keeps %j: a transfer phrase inside a longer word does not count',
+    (description) => {
+      const result = parseTransactionCSVText(
+        `${header}2025-01-05,Corner Bakery,-12.50,Dining\n2025-01-07,${description},-25.00,\n`,
+      );
+      expect(descriptions(result)).toEqual(['Corner Bakery', description]);
+      expect(summaryOf(result).skipped).toEqual(NO_SKIPS);
+    },
+  );
+
+  it.each(['DISCOVER E-PAYMENT', 'CITI AUTO-PAY 0042'])('skips %j: the hyphenated spelling of a transfer phrase', (description) => {
+    const result = parseTransactionCSVText(
+      `${header}2025-01-05,Corner Bakery,-12.50,Dining\n2025-01-07,${description},-25.00,\n`,
+    );
+    expect(descriptions(result)).toEqual(['Corner Bakery']);
+    expect(summaryOf(result).skipped.transfer).toBe(1);
+  });
+
+  // An Amazon employee's paycheck cleans up to the merchant "Amazon". It must
+  // not be netted against their Amazon shopping as if it were a refund.
+  it('skips pay and deposits from an employer that shares a name with a store', () => {
+    const result = parseTransactionCSVText(
+      [
+        'Date,Description,Amount',
+        '01/03/2025,WAL-MART ASSOCS. PAYROLL,2100.00',
+        '01/04/2025,WAL-MART #0032,-145.10',
+        '01/10/2025,AMAZON.COM SVCS PAYROLL,1500.00',
+        '01/11/2025,AMAZON MKTPL*AB12CD,-25.00',
+        '01/12/2025,"DOORDASH, INC. DES:PAYOUT",300.00',
+        '01/13/2025,DD *DOORDASH THAIHOUSE,-30.00',
+        '01/14/2025,APPLE CASH INST XFER,200.00',
+        '01/15/2025,APPLE.COM/BILL,-9.99',
+        '01/16/2025,TARGET DIRECT DEP,900.00',
+        '01/17/2025,TARGET 00012345,-60.00',
+      ].join('\n'),
+    );
+    const summary = summaryOf(result);
+    expect(summary.kept).toBe(5);
+    expect(summary.refundsNetted).toBe(0);
+    expect(summary.skipped.income).toBe(5);
+    expectRowsToAddUp(summary);
+    const groups = retailers(result);
+    expect(groups.Walmart.amount).toBe(145.1);
+    expect(groups.Amazon.amount).toBe(25);
+    expect(groups.DoorDash.amount).toBe(30);
+    expect(groups.Apple.amount).toBe(9.99);
+    expect(groups.Target.amount).toBe(60);
+  });
+
+  it('still nets a plain refund from a store against that store', () => {
+    const result = parseTransactionCSVText(
+      [
+        'Date,Description,Amount',
+        '01/04/2025,AMAZON MKTPL*AB12CD,-45.00',
+        '01/05/2025,Corner Bakery,-12.50',
+        '01/06/2025,Corner Bakery,-3.50',
+        '01/11/2025,AMAZON MKTPL*RT77,20.00',
+        '01/12/2025,Amazon.com refund,5.00',
+      ].join('\n'),
+    );
+    expect(summaryOf(result).refundsNetted).toBe(2);
+    expect(retailers(result).Amazon.amount).toBe(20);
+  });
+
   it.each(['Transfer', 'Transfers', 'Internal Transfer', 'Credit Card Payment', 'credit card payments'])(
     'skips the %j category as a transfer',
     (category) => {

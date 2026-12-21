@@ -43,6 +43,9 @@ export function RevealCard({
     const handleKeyPress = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' || e.repeat || e.defaultPrevented) return;
       if (e.target instanceof Element && e.target.closest(HANDLES_ENTER)) return;
+      // Advancing mounts the next question and focuses its input. Without this
+      // the rest of the same key press lands on that input and submits it empty.
+      e.preventDefault();
       onNext();
     };
 
